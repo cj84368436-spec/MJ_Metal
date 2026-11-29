@@ -1,12 +1,10 @@
 import { ArrowRight, Check } from "lucide-react";
-import { hasPass } from "./store";
+import { useIapOffer } from "./iapUi";
 import {
   Pack,
   packs,
   freeLead,
   freeTail,
-  passPrice,
-  roomPrice,
 } from "./domain";
 import { asset } from "./paths";
 
@@ -31,7 +29,7 @@ export function Home({
   onSelect: (pack: Pack) => void;
   start: () => void;
 }) {
-  const pass = hasPass();
+  const { ownsPass: pass, roomLabel, passLabel } = useIapOffer(selected);
   return (
     <section className="theme-screen">
       <h1 className="screen-title">
@@ -85,7 +83,7 @@ export function Home({
         </p>
         {!pass && (
           <small className="theme-sub">
-            나머지 {roomPrice(selected)} · 전 팩 패스 {passPrice}
+            나머지 {roomLabel} · 전 팩 패스 {passLabel}
           </small>
         )}
         <button className="cta" onClick={start}>

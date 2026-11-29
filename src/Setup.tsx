@@ -4,13 +4,14 @@ import {
   Pack,
   checkoutProduct,
   packNote,
-  roomPrice,
+  freePreviewText,
   selectFive,
   Product,
   passName,
-  passPrice,
 } from "./domain";
-import { recent, hasPass } from "./store";
+import { liveIap } from "./iap";
+import { useIapOffer } from "./iapUi";
+import { recent } from "./store";
 import { asset } from "./paths";
 import { buzz, reduced } from "./bridge";
 
@@ -21,6 +22,7 @@ export function Setup({
   pack: Pack;
   start: (ids: string[]) => void;
 }) {
+  const offer = useIapOffer(pack);
   const [manual, setManual] = useState(false);
   const [ids, setIds] = useState<string[]>([]);
   return (
@@ -64,7 +66,7 @@ export function Setup({
             </div>
           </div>
           <small className="setup-meta">
-            {pack.title} · {packNote(pack, hasPass())}
+            {pack.title} · {offer.ownsPass ? packNote(pack, true) : freePreviewText + " · 나머지 " + offer.roomLabel}
           </small>
           {pack.id === "pack4" && (
             <p className="notice small">
@@ -136,12 +138,13 @@ export function Purchase({
   remaining: number;
   initial?: Product;
   cancel: () => void;
-  confirm: (product: Product) => Promise<void>;
+  confirm: (product: Product, applyOnly: boolean, signal: AbortSignal) => Promise<void>;
 }) {
   const [selection, setProduct] = useState<Product>(initial);
   // 패스를 가진 기기는 이미 네 팩 결과를 열 수 있어서 단건 결제 대상이 아니다.
   // 버튼에서 고른 상품을 그대로 따르되, 패스 보유자는 패스 적용으로 고정한다.
-  const ownsPass = hasPass();
+  const { ownsPass, roomLabel, passLabel, canBuyPass, canBuyRoom } = useIapOffer(pack);
+  const controller = useRef<AbortController>();
   const product = checkoutProduct(selection, ownsPass);
   const passOnly = product === "pack";
   const ref = useRef<HTMLDialogElement>(null),
@@ -155,6 +158,7 @@ export function Purchase({
     d.showModal();
     buzz("tap");
     return () => {
+      controller.current?.abort();
       clearTimeout(timer.current);
       d.close();
     };
@@ -167,28 +171,31 @@ export function Purchase({
     buzz();
     timer.current = window.setTimeout(cancel, reduced() ? 0 : 320);
   }
+  const canConfirm = ownsPass || (passOnly ? canBuyPass : canBuyRoom);
   function purchase() {
-    if (state !== "ready") return;
+    if (state !== "ready" || !canConfirm || granting.current) return;
     setState("paying");
     setError("");
-    timer.current = window.setTimeout(
-      async () => {
+    const run = async () => {
+        const attempt = new AbortController();
+        controller.current = attempt;
         granting.current = true;
         try {
-          await confirm(product);
+          await confirm(product, ownsPass, attempt.signal);
           buzz("success");
         } catch (e) {
           granting.current = false;
+          if (attempt.signal.aborted) return;
+          if ((e as Error).name === "AbortError") { cancel(); return; }
           setError(
             (e as Error).message || "결과를 열 수 없어요. 다시 시도해주세요.",
           );
           setState("ready");
           buzz("error");
         }
-      },
-      // 보유한 패스를 적용할 때는 기다릴 결제가 없다.
-      ownsPass ? (reduced() ? 0 : 320) : 1800,
-    );
+    };
+    if (liveIap) void run();
+    else timer.current = window.setTimeout(run, ownsPass ? (reduced() ? 0 : 320) : 1800);
   }
   return (
     <dialog
@@ -202,7 +209,7 @@ export function Purchase({
     >
       <div className="handle" />
       <div className="sheet-head">
-        <span className="eyebrow">{ownsPass ? "보유한 패스" : "모의 결제"}</span>
+        <span className="eyebrow">{ownsPass ? "보유한 패스" : liveIap ? "인앱 결제" : "모의 결제"}</span>
         <button
           aria-label="닫기"
           className="icon-btn"
@@ -219,7 +226,7 @@ export function Purchase({
       </h1>
       <p>
         {passOnly
-          ? "이 방도 같이 열리고 이 기기에서 만드는 네 팩 결과도 모두 열려요."
+          ? "이 방도 같이 열리고 앞으로 만드는 네 팩 결과도 모두 열려요."
           : "둘 다 좋다고 한 카드와 이어질 한마디를 두 사람 모두 볼 수 있어요."}
       </p>
       {ownsPass ? (
@@ -236,6 +243,7 @@ export function Purchase({
                 type="radio"
                 name="product"
                 value={value}
+                disabled={value === "room" ? !canBuyRoom : !canBuyPass}
                 checked={product === value}
                 onChange={() => setProduct(value)}
               />
@@ -246,10 +254,10 @@ export function Purchase({
                     ? "지금 함께 답한 방 하나 · 남은 " +
                       remaining +
                       "장"
-                    : "이 기기에서 만드는 4개 팩 결과 전부"}
+                    : "앞으로 만드는 4개 팩 결과 전부"}
                 </small>
               </span>
-              <strong>{value === "room" ? roomPrice(pack) : passPrice}</strong>
+              <strong>{value === "room" ? roomLabel : passLabel}</strong>
             </label>
           ))}
         </fieldset>
@@ -257,7 +265,7 @@ export function Purchase({
       <p className="notice small">
         서로 다른 카드는 끝까지 비밀로 남아요. 상대의 답도 보이지 않아요.
       </p>
-      <button className="cta" disabled={state !== "ready"} onClick={purchase}>
+      <button className="cta" disabled={state !== "ready" || !canConfirm} onClick={purchase}>
         {state === "paying"
           ? "여는 중…"
           : error
@@ -265,13 +273,13 @@ export function Purchase({
             : passOnly
               ? ownsPass
                 ? "보유한 패스로 열기"
-                : passPrice + "으로 열기"
-              : roomPrice(pack) + "으로 열기"}
+                : passLabel + "으로 열기"
+              : roomLabel + "으로 열기"}
       </button>
       <small className="sheet-note">
         {ownsPass
           ? "보유한 패스가 적용돼요 · 실제 청구 금액 0원"
-          : "모의 결제 · 실제 청구 금액 0원"}
+          : liveIap ? "결제 금액은 토스 결제창에서 확인할 수 있어요." : "모의 결제 · 실제 청구 금액 0원"}
       </small>
       {error && <p role="alert">{error}</p>}
     </dialog>

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Download, LockKeyhole, Play } from "lucide-react";
-import { AdState, Pack, passName, passPrice, reading, Result, roomPrice } from "./domain";
-import { hasPass } from "./store";
-import { buzz, reduced, showRewardedAd, adsAvailable, AdPhase } from "./bridge";
+import { AdState, Pack, passName, reading, Result } from "./domain";
+import { billingConfigured, liveIap } from "./iap";
+import { useIapOffer } from "./iapUi";
+import { useRewardedAd } from "./useRewardedAd";
+import { buzz, reduced } from "./bridge";
 import { asset } from "./paths";
 import "./room-sketch.css";
 
@@ -140,41 +142,41 @@ export function Results({
   const analysis = reading(result.matched);
   const chance = usePercent(analysis.chance);
   // 패스를 산 기기는 단건으로 돈을 다시 내지 않는다. 이 방은 보유한 패스로 연다.
-  const ownsPass = hasPass();
+  const { ownsPass, roomLabel: spend, passLabel, canBuyRoom, canBuyPass } = useIapOffer(pack);
   const [initiallyOpen] = useState(
     () => new Set(result.opened.map((q) => q.id)),
   );
   const [error, setError] = useState("");
   const [adError, setAdError] = useState("");
-  const [phase, setPhase] = useState<AdPhase | "">("");
   useEffect(() => {
     buzz("success");
   }, []);
-  const spend = roomPrice(pack);
   const full = unlocked || result.locked === 0;
-  const canAd = !ownsPass && ad === "available" && adsAvailable();
-  const watching = phase !== "";
-  async function watchAd() {
-    if (watching) return;
+  const [claimPending, setClaimPending] = useState(false);
+  const [claimRetry, setClaimRetry] = useState(false);
+  async function claimReward() {
+    setClaimPending(true);
     setAdError("");
-    setPhase("loading");
     try {
-      const outcome = await showRewardedAd((next) => setPhase(next));
-      if (outcome === "reward") {
-        buzz("success");
-        await onAdReward?.();
-      } else
-        setAdError(
-          outcome === "closed"
-            ? "광고를 끝까지 봐야 카드가 열려요. 다시 볼 수 있어요."
-            : "광고를 불러오지 못했어요. 잠시 뒤 다시 시도해주세요.",
-        );
-    } catch (e) {
-      setAdError((e as Error).message);
+      await onAdReward?.();
+      setClaimRetry(false);
+      buzz("success");
+    } catch {
+      setClaimRetry(true);
+      setAdError("카드를 열지 못했어요. 보상 받기를 다시 눌러주세요.");
     } finally {
-      setPhase("");
+      setClaimPending(false);
     }
   }
+  const { status: phase, show } = useRewardedAd({
+    enabled: !demo && !full && !ownsPass && ad === "available" && !!onAdReward,
+    placementKey: pack.id,
+    onReward: claimReward,
+    onFailure: outcome => setAdError(outcome === "closed"
+      ? "광고를 끝까지 봐야 카드가 열려요. 다시 볼 수 있어요."
+      : "광고를 불러오지 못했어요. 잠시 뒤 다시 시도해주세요."),
+  });
+  const watching = phase === "watching" || claimPending;
   return (
     <section className="room-sketch room-result">
       <h1 className="screen-title">{demo ? "예시 결과 보기" : "결과 보기"}</h1>
@@ -247,7 +249,7 @@ export function Results({
         </div>
         <p>{analysis.body}</p>
         <small>
-          둘 다 맞은 카드 수로 매긴 참고 수치예요 · 재미로 봐주세요.
+          함께 고른 카드 수로 계산한 놀이용 수치예요.
         </small>
       </section>
 
@@ -315,31 +317,34 @@ export function Results({
                     {passName}로 이 방 열기
                   </button>
                   <small className="pass-note">
-                    이미 산 패스를 쓰는 거라 추가 결제는 없어요. 이 기기에서
+                    이미 산 패스를 쓰는 거라 추가 결제는 없어요. 앞으로
                     만드는 네 팩 결과도 그대로 열려요.
                   </small>
                 </>
               ) : (
                 <>
-                  <button className="cta" onClick={onUnlock}>
+                  <button className="cta" disabled={!canBuyRoom || watching} onClick={onUnlock}>
                     나머지 {result.locked}장 열기 · {spend}
                   </button>
+                  {billingConfigured && !canBuyRoom && !canBuyPass && (
+                    <small className="pass-note">{liveIap ? "가격을 확인할 수 없으면 내 카드함에서 구매 내역을 복원해주세요." : "토스 앱에서 구매할 수 있어요."}</small>
+                  )}
                   {onPass && (
-                    <button className="text-btn room-pass" onClick={onPass}>
-                      {passPrice} {passName}로 4개 팩 다 열기
+                    <button className="text-btn room-pass" disabled={!canBuyPass || watching} onClick={onPass}>
+                      {passLabel} {passName}로 4개 팩 다 열기
                     </button>
                   )}
                 </>
               )}
-              {canAd && (
+              {phase !== "disabled" && (
                 <>
                   <button
                     className="choice-row room-reward"
-                    disabled={watching}
-                    onClick={watchAd}
+                    disabled={claimPending || (!claimRetry && phase !== "ready")}
+                    onClick={() => { setAdError(""); if (claimRetry) void claimReward(); else show(); }}
                   >
                     {!watching && <Play size={15} />}
-                    {phase === "loading"
+                    {claimRetry ? "보상 받기" : phase === "rewarded" ? "보상 확인 중…" : phase === "failed" ? "광고 준비 실패" : phase === "loading"
                       ? "광고 준비 중…"
                       : phase === "watching"
                         ? "광고 보는 중…"
@@ -378,10 +383,10 @@ export function Results({
           <h2>{nextTitle ? "다음 단계 · " + nextTitle : "다음 단계 팩"}</h2>
           <p>
             {analysis.next === "confess"
-              ? "이 분위기 그대로 한 판 더 하면 서로 말할 게 더 줄어들어요."
+              ? "새로운 질문 다섯 장으로 다시 시작해요."
               : analysis.next === "next-pack"
-                ? "안 꺼낸 속마음은 다음 팩에서 이어서 물어봐요."
-                : "다른 팩으로 한 번 더 물어보면 서로 더 정확해져요."}
+                ? "다음 팩에서는 다른 주제의 질문을 골라요."
+                : "다른 팩에서도 새 질문 다섯 장을 고를 수 있어요."}
           </p>
           <button className="cta" disabled={replayBusy} onClick={onNext}>
             {replayBusy

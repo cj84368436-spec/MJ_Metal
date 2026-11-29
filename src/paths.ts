@@ -30,3 +30,31 @@ export function appRoute(pathname: string, search = "") {
 }
 
 export const currentRoute = () => appRoute(location.pathname, location.search);
+
+/** Unwrap the guest invitation delivered by the Toss app or the console test QR. */
+export function invitationFromLaunch(current: string, scheme?: string) {
+  const page = new URL(current, "https://local.invalid");
+  const roomPath = /^\/r\/[a-z0-9]{8}$/;
+  if (page.pathname !== "/" && !roomPath.test(page.pathname)) return;
+  if (page.searchParams.has("step") || page.searchParams.has("room") || page.searchParams.has("j")) return;
+
+  let launch = page;
+  if (scheme) {
+    try {
+      const url = new URL(scheme);
+      if (["intoss:", "intoss-private:"].includes(url.protocol)
+        && url.host === "secret-five" && roomPath.test(url.pathname)
+        && (page.pathname === "/" || page.pathname === url.pathname)) launch = url;
+    } catch { /* A regular web route can still carry the QR parameters. */ }
+  }
+  if (!roomPath.test(launch.pathname)) return;
+  if (launch !== page && !launch.searchParams.has("j") && !launch.searchParams.has("queryParams")) return launch.pathname;
+  let guest = launch.searchParams.get("j");
+  if (!guest && launch.searchParams.has("queryParams")) {
+    try {
+      const params: unknown = JSON.parse(launch.searchParams.get("queryParams")!);
+      if (params && typeof params === "object" && "j" in params && typeof params.j === "string") guest = params.j;
+    } catch { return; }
+  }
+  if (guest && /^[\w-]{43}$/.test(guest)) return launch.pathname + "?j=" + guest;
+}

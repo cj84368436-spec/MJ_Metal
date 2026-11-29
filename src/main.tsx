@@ -16,6 +16,7 @@ import {
   selectFive,
   validateFive,
 } from "./domain";
+import { liveIap, restoreIap, startIap } from "./iap";
 import { createRoom, myRooms } from "./store";
 import { buzz, initialPath, installBridge, leave, native } from "./bridge";
 import { asset, browserPath, currentRoute } from "./paths";
@@ -76,9 +77,31 @@ function Demo({ pack, start }: { pack: Pack; start: () => void }) {
 }
 function Library({ go }: { go: (u: string) => void }) {
   const rooms = myRooms();
+  const [restoring, setRestoring] = useState(false);
+  const [message, setMessage] = useState("");
+  async function restore() {
+    setRestoring(true);
+    setMessage("");
+    try {
+      await restoreIap();
+      setMessage("구매 내역을 확인했어요.");
+    } catch {
+      setMessage("구매 내역을 확인하지 못했어요. 잠시 뒤 다시 시도해주세요.");
+    } finally {
+      setRestoring(false);
+    }
+  }
   return (
     <section className="flow library">
       <h1 className="screen-title">내 카드함</h1>
+      {liveIap && (
+        <>
+          <button className="text-btn" disabled={restoring} onClick={restore}>
+            {restoring ? "구매 내역 확인 중…" : "구매 내역 복원"}
+          </button>
+          {message && <p role="status">{message}</p>}
+        </>
+      )}
       <h2 className="library-period">최근 7일 · 보낸 카드</h2>
       {rooms.length ? (
         rooms.map((r) => (
@@ -119,6 +142,7 @@ function Library({ go }: { go: (u: string) => void }) {
   );
 }
 function App() {
+  useEffect(startIap, []);
   const [path, setPath] = useState(route);
   const [selected, setSelected] = useState(available[0]);
   const [, setRev] = useState(0);

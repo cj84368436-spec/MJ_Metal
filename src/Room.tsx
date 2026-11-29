@@ -216,11 +216,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
           }
           nextTitle={guest ? "" : nextPack?.title}
           onAdReward={async () => {
-            try {
-              await claimAdBonus(id, guest);
-            } catch {
-              toast("광고 보상을 열지 못했어요. 잠시 뒤 다시 시도해주세요.");
-            }
+            await claimAdBonus(id, guest);
             refresh();
           }}
           replayBusy={replayBusy}
@@ -244,9 +240,10 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
             initial={purchase}
             cancel={() => setPurchase(null)}
             remaining={data.result.locked}
-            confirm={async (product) => {
+            confirm={async (product, applyOnly, signal) => {
               try {
-                await unlockRoom(id, guest, product);
+                await unlockRoom(id, guest, product, pack, applyOnly, signal);
+                if (signal.aborted) return;
               } catch (e) {
                 if ((e as { code?: string }).code === "ALREADY_UNLOCKED") {
                   setPurchase(null);

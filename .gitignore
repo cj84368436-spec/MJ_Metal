@@ -4,3 +4,7 @@ dist/
 .ait/
 *.ait
 .env*.local
+.env
+.env.release
+*.pem
+*.key

@@ -8,12 +8,14 @@ import {
   Referral,
   validateFive,
 } from "./domain";
+import { applyNewRoomPass, billingConfigured, checkoutIap, iapSnapshot, liveIap, requireIapConfig } from "./iap";
 import * as mock from "./mockStore";
 
 const endpoint = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
 const apiKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const mode = import.meta.env.VITE_DATA_MODE ?? "auto";
 export const shared =
+  liveIap ||
   mode === "shared" ||
   (!!endpoint && !!apiKey && mode !== "mock" && "ReactNativeWebView" in window);
 const prefix = "secret-five.shared." + endpoint + ".";
@@ -32,6 +34,7 @@ function deviceKey(): string {
   return key;
 }
 export function hasPass() {
+  if (billingConfigured) return liveIap && iapSnapshot().hasPass;
   return shared ? get("trial-pass.all", false) : mock.hasPass();
 }
 const messages: Record<string, string> = {
@@ -79,7 +82,7 @@ async function rpc<T>(op: string, args: object): Promise<T> {
 export const recent = (p: Pack) =>
   shared ? get<string[][]>("recent." + p.id, []) : mock.recent(p);
 type Credentials = { id: string; host: string; guest: string };
-type Entry = Credentials & { packId: string; done: boolean; created: number };
+type Entry = Credentials & { packId: string; done: boolean; created: number; checkLivePass?: boolean };
 function credentials(): Credentials {
   return {
     id: Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) =>
@@ -108,7 +111,7 @@ export async function createRoom(
         ids,
         answers,
         pack: p.id,
-        device: deviceKey(),
+        ...(!billingConfigured && { device: deviceKey() }),
         ...(referral && {
           parent_id: referral.room,
           parent_guest: referral.guest,
@@ -125,12 +128,37 @@ export async function createRoom(
     put("host." + c.id, {
       ...c,
       packId: p.id,
+      ...(liveIap && { checkLivePass: true }),
       done: false,
       created: Date.now(),
     });
     put("recent." + p.id, [...recent(p).slice(-2), ids]);
   }
+  if (liveIap) await checkCreatedRoomPass(c.id);
   return c.id;
+}
+// Free room creation survives a billing outage. The host retries the
+// entitlement check on a later read using the same room and seat.
+const passChecks = new Map<string, Promise<void>>();
+const retryAfter = new Map<string, number>();
+function checkCreatedRoomPass(id: string) {
+  const entry = get<Entry | null>("host." + id, null);
+  if (!entry?.checkLivePass || Date.now() < (retryAfter.get(id) ?? 0)) return;
+  let check = passChecks.get(id);
+  if (!check) {
+    check = applyNewRoomPass(id, entry.host).then(() => {
+      const current = get<Entry | null>("host." + id, null);
+      if (current) {
+        delete current.checkLivePass;
+        put("host." + id, current);
+      }
+      retryAfter.delete(id);
+    }).catch(() => {
+      retryAfter.set(id, Date.now() + 30_000);
+    }).finally(() => passChecks.delete(id));
+    passChecks.set(id, check);
+  }
+  return check;
 }
 export function myRooms() {
   if (!shared) return mock.myRooms();
@@ -207,6 +235,7 @@ export async function viewRoom(
     mock.activateSeat(id, guest);
     return data;
   }
+  if (liveIap && !guest) await checkCreatedRoomPass(id);
   const host = get<Entry | null>("host." + id, null);
   const token = guest ?? host?.host;
   if (!token) throw new Error(messages.INVALID_LINK);
@@ -263,14 +292,26 @@ export async function redeal(id: string, guest: string | null, pack: Pack) {
   return ids;
 }
 /**
- * 결과 잠금 해제. 화면의 모의 결제가 끝난 뒤에만 부른다.
- * 실제 출시에서는 영수증 검증으로 바꿔야 하는 지점이다.
+ * Unlock the room for the current seat using the selected checkout mode.
  */
 export async function unlockRoom(
   id: string,
   guest: string | null,
   product: Product = "room",
+  pack?: Pack,
+  applyOnly = false,
+  signal?: AbortSignal,
 ) {
+  if (liveIap) {
+    requireIapConfig();
+    const entry = get<Entry | null>("host." + id, null);
+    const token = guest ?? entry?.host;
+    if (!token) throw new Error(messages.INVALID_LINK);
+    const roomPack = pack ?? packs.find(p => p.id === entry?.packId) ?? (await viewRoom(id, guest)).pack;
+    await checkoutIap({ id, token, product, pack: roomPack, applyOnly, signal });
+    return;
+  }
+  if (billingConfigured) throw new Error("토스 앱에서 결제할 수 있어요.");
   if (!shared) return mock.unlock(id, guest, product);
   const token = guest ?? get<Entry | null>("host." + id, null)?.host;
   if (product === "pack") {
@@ -292,6 +333,7 @@ export async function unlockRoom(
  * 광고를 끝까지 본 뒤에만 부른다.
  */
 export async function claimAdBonus(id: string, guest: string | null) {
+  if (billingConfigured && !liveIap) throw new Error("토스 앱에서 보상을 받을 수 있어요.");
   if (!shared) await mock.claimAd(id, guest);
   else {
     const token = guest ?? get<Entry | null>("host." + id, null)?.host;

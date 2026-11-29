@@ -1,4 +1,4 @@
-import { appRoute, browserPath } from "./paths";
+import { appRoute, browserPath, invitationFromLaunch } from "./paths";
 import {
   closeView,
   generateHapticFeedback,
@@ -52,14 +52,12 @@ export function installBridge(back: () => void) {
   return () => releases.forEach((fn) => fn());
 }
 export function initialPath() {
-  if (native && appRoute(location.pathname, location.search) === "/") {
-    try {
-      const url = new URL(getSchemeUri());
-      if (/^\/r\/[a-z0-9]{8}$/.test(url.pathname))
-        return url.pathname + url.search;
-    } catch {
-      /* Direct home launch. */
-    }
+  if (!native) return;
+  const route = appRoute(location.pathname, location.search);
+  try {
+    return invitationFromLaunch(route, getSchemeUri());
+  } catch {
+    return invitationFromLaunch(route);
   }
 }
 export function leave() {
@@ -72,105 +70,119 @@ export async function shareText(message: string) {
   return true;
 }
 
-// 보상형 광고. 앱인토스 콘솔에서 발급한 광고 그룹 ID를 환경변수로 넣는다.
-// 없으면 SDK가 문서에 적어 둔 테스트 ID로 동작한다(광고는 나오지만 수익은 없다).
-export const adGroupId =
-  import.meta.env.VITE_TOSS_REWARDED_AD_GROUP_ID || "ait-ad-test-rewarded-id";
-export const testAd = adGroupId === "ait-ad-test-rewarded-id";
+const testGroup = "ait-ad-test-rewarded-id";
+const configuredGroup = import.meta.env.VITE_TOSS_REWARDED_AD_GROUP_ID?.trim();
+const liveAds = import.meta.env.VITE_IAP_MODE === "live";
+export const adGroupId = liveAds
+  ? configuredGroup && !configuredGroup.startsWith("ait-ad-test-") ? configuredGroup : ""
+  : configuredGroup || testGroup;
+export const testAd = adGroupId === testGroup;
 export type AdOutcome = "reward" | "closed" | "failed";
 export type AdPhase = "loading" | "watching";
-/** 토스 앱에서 실제 광고를 띄울 수 있는지. 브라우저 미리보기는 모의 광고로 체험한다. */
+
 export function adsAvailable() {
-  if (!native) return true;
+  if (!native) return !liveAds;
   try {
-    return (
-      !!adGroupId &&
-      loadFullScreenAd.isSupported() &&
-      showFullScreenAd.isSupported()
-    );
+    return !!adGroupId && loadFullScreenAd.isSupported() && showFullScreenAd.isSupported();
   } catch {
     return false;
   }
 }
-/** 브라우저 미리보기용 모의 광고. ?ad=skip 이면 끝까지 보지 않은 경우를 흉내 낸다. */
-function mockAd(phase?: (p: AdPhase) => void) {
-  const mode = new URLSearchParams(location.search).get("ad");
-  return new Promise<AdOutcome>((resolve) =>
-    setTimeout(() => {
-      phase?.("watching");
-      setTimeout(
-        () =>
-          resolve(
-            mode === "fail" ? "failed" : mode === "skip" ? "closed" : "reward",
-          ),
-        1200,
-      );
-    }, 400),
-  );
-}
-/**
- * 보상형 광고를 미리 불러와 노출하고, 끝까지 본 경우에만 보상을 준다.
- * 중간에 닫으면 closed, 불러오지 못하면 failed.
- */
-export function showRewardedAd(phase?: (p: AdPhase) => void): Promise<AdOutcome> {
-  if (!native) return mockAd(phase);
-  if (!adsAvailable()) return Promise.resolve("failed");
-  return new Promise<AdOutcome>((resolve) => {
-    let done = false;
-    let earned = false;
-    let timer = 0;
-    let stopLoad: (() => void) | undefined;
-    let stopShow: (() => void) | undefined;
-    const finish = (outcome: AdOutcome) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
+
+// Each SDK subscription owns one deadline and one unsubscribe. The SDK can
+// deliver its terminal event before registration returns the unsubscribe.
+function adOperation<T>(
+  signal: AbortSignal | undefined,
+  failure: T,
+  start: (
+    finish: (result: T) => void,
+    after: (ms: number, callback: () => void) => void,
+  ) => void | (() => void),
+): Promise<T> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: number | undefined;
+    let unsubscribe: void | (() => void);
+    function release() {
       try {
-        stopShow?.();
-        stopLoad?.();
+        unsubscribe?.();
       } catch {
-        /* Already released. */
+        // Some SDK hosts have already removed the listener.
       }
-      resolve(outcome);
-    };
-    // 광고를 불러오지 못하면 15초 뒤 정리하고, 노출 뒤에는 넉넉하게 기다린다.
-    const arm = (ms: number) => {
-      clearTimeout(timer);
-      timer = window.setTimeout(() => finish("failed"), ms);
-    };
-    arm(15000);
-    const show = () => {
-      phase?.("watching");
-      arm(120000);
-      try {
-        stopShow = showFullScreenAd({
-          options: { adGroupId },
-          onEvent: (event) => {
-            if (event.type === "userEarnedReward") {
-              earned = true;
-              finish("reward");
-            } else if (event.type === "dismissed")
-              // 닫힘 직후에 도착하는 보상 이벤트까지 받아 본다.
-              window.setTimeout(() => finish(earned ? "reward" : "closed"), 250);
-            else if (event.type === "failedToShow") finish("failed");
-          },
-          onError: () => finish("failed"),
-        });
-      } catch {
-        finish("failed");
-      }
-    };
-    try {
-      stopLoad = loadFullScreenAd({
-        options: { adGroupId },
-        onEvent: (event) => {
-          if (event.type === "loaded") show();
-        },
-        onError: () => finish("failed"),
-      });
-    } catch {
-      finish("failed");
     }
+    function finish(result: T) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      release();
+      resolve(result);
+    }
+    function abort() {
+      finish(failure);
+    }
+    function after(ms: number, callback: () => void) {
+      if (settled) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(callback, ms);
+    }
+    if (signal?.aborted) return abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      unsubscribe = start(finish, after);
+      if (settled) release();
+    } catch {
+      abort();
+    }
+  });
+}
+
+export function preloadRewardedAd(signal: AbortSignal): Promise<boolean> {
+  if (!native) return Promise.resolve(!signal.aborted);
+  if (!adsAvailable()) return Promise.resolve(false);
+  return adOperation(signal, false, (finish, after) => {
+    after(15_000, () => finish(false));
+    return loadFullScreenAd({
+      options: { adGroupId },
+      onEvent: (event) => {
+        if (event.type === "loaded") finish(true);
+      },
+      onError: () => finish(false),
+    });
+  });
+}
+
+/** Native callers consume a successful preload. The preview simulates the same phases. */
+export function showRewardedAd(
+  phase?: (p: AdPhase) => void,
+  signal?: AbortSignal,
+): Promise<AdOutcome> {
+  if (!adsAvailable()) return Promise.resolve("failed");
+  return adOperation<AdOutcome>(signal, "failed", (finish, after) => {
+    if (!native) {
+      const mode = new URLSearchParams(location.search).get("ad");
+      after(400, () => {
+        phase?.("watching");
+        after(1200, () => finish(mode === "fail" ? "failed" : mode === "skip" ? "closed" : "reward"));
+      });
+      return;
+    }
+    phase?.("watching");
+    after(120_000, () => finish("failed"));
+    let dismissed = false;
+    return showFullScreenAd({
+      options: { adGroupId },
+      onEvent: (event) => {
+        if (event.type === "userEarnedReward") finish("reward");
+        else if (event.type === "failedToShow") finish("failed");
+        else if (event.type === "dismissed" && !dismissed) {
+          // Some hosts deliver the earned event immediately after dismissal.
+          dismissed = true;
+          after(250, () => finish("closed"));
+        }
+      },
+      onError: () => finish("failed"),
+    });
   });
 }
 

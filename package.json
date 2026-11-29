@@ -10,7 +10,9 @@
     "build:pages": "tsc --noEmit && vite build --base=/MJ_Metal/",
     "build": "npm run build:web && npm run build:ait",
     "build:ait": "ait build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:release": "tsc --noEmit && vite build --mode release && npm run build:ait",
+    "test:server": "node --test tests/server/*.mjs"
   },
   "dependencies": {
     "@apps-in-toss/web-framework": "3.10.0",
