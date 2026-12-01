@@ -575,7 +575,7 @@
             },
             {
               "value": "maybe",
-              "label": "다 같이"
+              "label": "글쎄~"
             },
             {
               "value": "no",
@@ -615,7 +615,7 @@
             },
             {
               "value": "maybe",
-              "label": "그것도 좋아"
+              "label": "글쎄~"
             },
             {
               "value": "no",
@@ -664,7 +664,7 @@
             },
             {
               "value": "maybe",
-              "label": "지금은 너뿐"
+              "label": "글쎄~"
             },
             {
               "value": "no",
@@ -784,11 +784,11 @@
             },
             {
               "value": "maybe",
-              "label": "좀 그래"
+              "label": "나쁘지 않아"
             },
             {
               "value": "no",
-              "label": "그냥 그래"
+              "label": "😏"
             }
           ],
           "matchMessage": "사귀냐는 말에 서로 기분 좋대.",
@@ -1033,11 +1033,11 @@
             },
             {
               "value": "maybe",
-              "label": "천천히"
+              "label": "조금 떨려"
             },
             {
               "value": "no",
-              "label": "조금 피할래"
+              "label": "피할래"
             }
           ],
           "matchMessage": "얼굴 가까이 가도 안 피한대.",
@@ -1217,7 +1217,7 @@
             },
             {
               "value": "no",
-              "label": "먼저 다가가"
+              "label": "안 해봤어"
             }
           ],
           "matchMessage": "먼저 다가갈까 망설인 적 있대.",
