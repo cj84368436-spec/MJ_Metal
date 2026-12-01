@@ -388,9 +388,9 @@ label {
 }
 .couple-setup {
   display: block;
-  width: 92%;
+  width: 90%;
   height: auto;
-  margin: 0 auto -3%;
+  margin: 0 auto -6px;
   position: relative;
 }
 .setup-paper {

@@ -31,7 +31,9 @@ export function Setup({
         <>
           <img
             className="couple-setup"
-            src={asset("sketch/couple-setup.png")}
+            src={asset("sketch/couple-duo.webp")}
+            width={720}
+            height={462}
             alt=""
           />
           <div className="paper-sheet setup-paper">
