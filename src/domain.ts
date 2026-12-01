@@ -152,37 +152,37 @@ export type Reading = {
 const readings: Reading[] = [
   {
     chance: 32,
-    headline: "이번엔 하나도 안 겹쳤어요.",
+    headline: "하나도 안 겹쳤는데… 혹시 일부러 피해간 건 아니죠?",
     body: "둘이 함께 고른 카드가 없어요. 각자의 선택은 비밀로 남아요.",
     next: "other-pack",
   },
   {
     chance: 40,
-    headline: "함께 고른 카드가 한 장 있어요.",
+    headline: "한 장은 겹쳤네요, 우연이라기엔 좀 아쉽죠?",
     body: "열린 카드에서 두 사람이 함께 고른 질문을 확인할 수 있어요.",
     next: "other-pack",
   },
   {
     chance: 48,
-    headline: "두 장에서 선택이 겹쳤어요.",
+    headline: "두 장 통했으면 이제 모른 척은 못 하겠네요.",
     body: "두 질문을 다시 펼쳐 보고 이야기하고 싶은 카드를 골라보세요.",
     next: "other-pack",
   },
   {
     chance: 74,
-    headline: "세 장을 함께 골랐어요.",
+    headline: "절반 넘게 통했는데, 슬슬 눈치채셨을걸요?",
     body: "다섯 질문 중 세 질문에서 선택이 겹쳤어요. 각자의 다른 선택은 비밀이에요.",
     next: "next-pack",
   },
   {
     chance: 86,
-    headline: "네 장에서 선택이 겹쳤어요.",
+    headline: "네 장이나 맞았으면 이제 친구 사이는 좀 억지죠.",
     body: "함께 고른 네 가지 질문 중 어떤 카드가 가장 기억에 남나요?",
     next: "next-pack",
   },
   {
     chance: 94,
-    headline: "다섯 장을 모두 함께 골랐어요.",
+    headline: "다섯 장 다 통했는데, 오늘 그냥 들어가실 거예요?",
     body: "처음부터 마지막 질문까지 다섯 번 모두 선택이 겹쳤어요.",
     next: "confess",
   },

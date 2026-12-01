@@ -250,6 +250,13 @@ export function Results({
           </div>
         </div>
         <p>{analysis.body}</p>
+        {onNext && (
+          <p className="room-next-hint">
+            {nextTitle
+              ? `〈${nextTitle}〉팩에서는 더 깊은 질문이 있어요 🤭`
+              : "다음 팩에서는 더 깊은 질문이 있어요 🤭"}
+          </p>
+        )}
         <small>
           함께 고른 카드 수로 계산한 놀이용 수치예요.
         </small>
@@ -382,20 +389,14 @@ export function Results({
 
       {!demo && onNext && (
         <section className="room-next">
-          <h2>{nextTitle ? "다음 단계 · " + nextTitle : "다음 단계 팩"}</h2>
-          <p>
-            {analysis.next === "confess"
-              ? "새로운 질문 다섯 장으로 다시 시작해요."
-              : analysis.next === "next-pack"
-                ? "다음 팩에서는 다른 주제의 질문을 골라요."
-                : "다른 팩에서도 새 질문 다섯 장을 고를 수 있어요."}
-          </p>
+          <h2>{nextTitle ? "다음 팩 · " + nextTitle : "다음 단계 팩"}</h2>
+          <p>다음 팩 질문 카드도 바로 확인하고 이어서 보내볼 수 있어요.</p>
           <button className="cta" disabled={replayBusy} onClick={onNext}>
             {replayBusy
               ? "새 카드 고르는 중…"
-              : analysis.next === "other-pack"
-                ? "다른 팩 보내기"
-                : "다음 단계 팩 보내기"}
+              : nextTitle
+                ? `〈${nextTitle}〉 질문 카드 보기`
+                : "다음 팩 질문 카드 보기"}
             <ArrowRight size={18} />
           </button>
         </section>
