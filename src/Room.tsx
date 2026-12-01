@@ -278,7 +278,6 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
       {guest ? (
         step === "answer" ? (
           <CardStack
-            pack={pack}
             guest
             questions={data.questions}
             answers={answers}
@@ -437,7 +436,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
             <small>
               {data.unlocked
                 ? "이 방은 둘 다 좋다고 한 카드가 전부 열려요."
-                : "보내기는 무료예요. 결과는 둘 다 맞은 두 장까지 무료로 열려요."}
+                : "보내기는 무료예요. 결과는 마음이 통한 두 장까지 무료로 열려요."}
             </small>
             {switcher}
           </details>

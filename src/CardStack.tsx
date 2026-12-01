@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, RotateCcw } from "lucide-react";
-import { Answer, Pack, Question } from "./domain";
+import { Answer, Question } from "./domain";
 import { asset } from "./paths";
 import { buzz, reduced } from "./bridge";
 
@@ -10,7 +10,6 @@ const feedback = {
   no: "softMedium",
 } as const;
 type Props = {
-  pack: Pack;
   questions: Question[];
   answers: Answer[];
   change: (a: Answer[]) => void;
@@ -19,7 +18,6 @@ type Props = {
   busy?: boolean;
 };
 export function CardStack({
-  pack,
   questions,
   answers,
   change,
@@ -178,10 +176,6 @@ export function CardStack({
               ))}
             </div>
           </div>
-          <small className="center hint">
-            끌어서 답해도 돼요 · 오른쪽 {q.options[0].label} / 위{" "}
-            {q.options[1].label} / 왼쪽 {q.options[2].label}
-          </small>
         </>
       ) : (
         <div className="panel done center">
@@ -203,9 +197,6 @@ export function CardStack({
         </div>
       )}
       <div className="answer-meta">
-        <small>
-          {guest ? "받은 카드 · 속마음 5장" : "내 답 · " + pack.title}
-        </small>
         {!!answers.length && (
           <button
             className="text-btn"

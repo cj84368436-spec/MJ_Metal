@@ -8,7 +8,9 @@
 | --- | --- | ---: | ---: | ---: |
 | 팩1~3 이번 방 열기 | 소모품 | 1100원 | 1000원 | 1100원 |
 | 팩4 이번 방 열기 | 소모품 | 1500원 | 1360원 | 1496원 |
-| 전 팩 자유이용 패스 | 비소모품 | 1900원 | 1730원 | 1903원 |
+| 전 팩 자유이용 패스 | 비소모품 | 1900원 | 1720원 | 1892원 |
+
+판매가는 공급가에 부가세 10%를 더한 금액이고, 공급가는 400원 이상 10원 단위만 입력할 수 있습니다. 팩1~3은 같은 금액이라 상품 하나를 함께 씁니다. 앱은 상품 세 개의 SKU를 각각 `VITE_IAP_SKU_ROOM_STANDARD`·`VITE_IAP_SKU_ROOM_PREMIUM`·`VITE_IAP_SKU_PASS`에 넣고, 검증 서버에는 같은 값을 `SKU_ROOM_STANDARD`·`SKU_ROOM_PREMIUM`·`SKU_PASS`와 `PRICE_ROOM_STANDARD_KRW=1100`·`PRICE_ROOM_PREMIUM_KRW=1496`·`PRICE_PASS_KRW=1892`로 넣습니다.
 
 콘솔에서 자동 계산한 판매가와 실제 발급된 SKU 세 개를 기록합니다. 앱은 SDK의 `displayAmount`를 테마 화면과 결제 시트에 표시합니다. 할인과 플랫폼별 가격이 있으면 각 기기의 결제창에서도 확인합니다. 결제와 광고를 포함한 외부 안내 문구에는 확정 가격을 사용합니다.
 
@@ -29,7 +31,7 @@ Node 22 이상 서버에 다음 값을 환경변수 또는 비밀 저장소로 �
 | `TOSS_MTLS_CERT_FILE` 및 `TOSS_MTLS_KEY_FILE` | 이 미니앱의 주문 조회용 인증서와 개인 키 경로 |
 | `SUPABASE_URL` 및 `SUPABASE_SERVICE_ROLE_KEY` | 운영 프로젝트 HTTPS 주소와 서버 전용 키 |
 | `SKU_ROOM_STANDARD` 및 `SKU_ROOM_PREMIUM` 및 `SKU_PASS` | 콘솔에서 발급한 세 상품 ID |
-| `PRICE_ROOM_STANDARD_KRW` 및 `PRICE_ROOM_PREMIUM_KRW` 및 `PRICE_PASS_KRW` | 위 상품의 확정 원화 가격을 정수로 입력 |
+| `PRICE_ROOM_STANDARD_KRW` 및 `PRICE_ROOM_PREMIUM_KRW` 및 `PRICE_PASS_KRW` | 위 상품의 확정 원화 가격을 정수로 입력(1100·1496·1892) |
 | `PORT` | 서버 수신 포트. 기본값 3000 |
 
 `node supabase/iap/server.mjs`로 시작하고 HTTPS 프록시에서 `POST /iap`와 `OPTIONS /iap`를 전달합니다. 주문 조회는 토스에 mTLS로 연결합니다. 운영 프록시에서 요청률을 제한하고 요청 본문의 익명 키와 방 토큰을 로그에서 제외합니다.

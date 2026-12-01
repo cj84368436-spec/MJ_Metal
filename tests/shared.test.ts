@@ -255,7 +255,7 @@ it.each(["host", "guest"] as const)(
         room_purchases: 0,
         room_krw: 0,
         pack_purchases: 1,
-        pack_krw: 1900,
+        pack_krw: 1892,
       },
     ]);
   },
@@ -320,11 +320,11 @@ it("validates the operation, seat, device, completion and paid matches before gr
     completed_rooms: 1,
     replay_completed_rooms: 0,
     room_purchases: 1,
-    room_krw: 1500,
+    room_krw: 1496,
     pack_purchases: 0,
     pack_krw: 0,
   });
-  // 전 팩 패스는 어느 팩 방에서 사도 1,900원으로 집계된다.
+  // 전 팩 패스는 어느 팩 방에서 사도 1,892원으로 집계된다.
   const pass4 = room("pass0004", 4);
   await complete(pass4);
   expect(await call("test_pack_pass", { ...credentials(pass4), device })).toBe(
@@ -335,9 +335,9 @@ it("validates the operation, seat, device, completion and paid matches before gr
     completed_rooms: 2,
     replay_completed_rooms: 0,
     room_purchases: 1,
-    room_krw: 1500,
+    room_krw: 1496,
     pack_purchases: 1,
-    pack_krw: 1900,
+    pack_krw: 1892,
   });
 });
 
@@ -409,7 +409,7 @@ it("한 기기의 전 팩 패스는 여러 방을 열지만 주문은 한 번만
   expect((await call("state", credentials(first))).unlocked).toBe(true);
   expect((await call("state", credentials(second))).unlocked).toBe(true);
   expect(await metrics()).toMatchObject([
-    { completed_rooms: 2, pack_purchases: 1, pack_krw: 1900 },
+    { completed_rooms: 2, pack_purchases: 1, pack_krw: 1892 },
   ]);
   // 다른 기기는 같은 방을 열 수 없다.
   const third = room("device03");

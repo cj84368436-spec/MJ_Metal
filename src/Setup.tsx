@@ -3,8 +3,6 @@ import { ArrowRight, Check, ChevronRight, X } from "lucide-react";
 import {
   Pack,
   checkoutProduct,
-  packNote,
-  freePreviewText,
   selectFive,
   Product,
   passName,
@@ -22,7 +20,6 @@ export function Setup({
   pack: Pack;
   start: (ids: string[]) => void;
 }) {
-  const offer = useIapOffer(pack);
   const [manual, setManual] = useState(false);
   const [ids, setIds] = useState<string[]>([]);
   return (
@@ -65,9 +62,6 @@ export function Setup({
               </button>
             </div>
           </div>
-          <small className="setup-meta">
-            {pack.title} · {offer.ownsPass ? packNote(pack, true) : freePreviewText + " · 나머지 " + offer.roomLabel}
-          </small>
           {pack.id === "pack4" && (
             <p className="notice small">
               늦은 밤 단둘일 때 꺼내기 어려운 질문만 담았어요.

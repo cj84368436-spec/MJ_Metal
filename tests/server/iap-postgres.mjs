@@ -49,7 +49,7 @@ async function room(id, pack = 'pack1', answers = Array(5).fill('yes')) {
   await game('create', { id, pack, host: token, guest, ids: [1,2,3,4,5].map(n => 'p' + pack.at(-1) + '-0' + n), answers });
   await game('answer', { id, token: guest, answers });
 }
-const prepare = (id, extra = {}) => rpc('prepare', { id, token, product: 'room', skus, prices:{ std:1100, prem:1496, pass:1903 }, ...extra });
+const prepare = (id, extra = {}) => rpc('prepare', { id, token, product: 'room', skus, prices:{ std:1100, prem:1496, pass:1892 }, ...extra });
 const receipt = (orderId, extra = {}) => ({ orderId, status: 'PAYMENT_COMPLETED', paidAt: new Date().toISOString(), sku: 'std', product: 'room', ...extra });
 const state = id => game('state', { id, token });
 
@@ -85,7 +85,7 @@ test('HTTP checkout grants a premium room and verifies a restored pass before ap
   const receipts = new Map();
   const owner = 'another-buyer';
   const server = createIapServer({
-    skus, prices:{std:1100,prem:1496,pass:1903}, rpc,
+    skus, prices:{std:1100,prem:1496,pass:1892}, rpc,
     getOrder: async (key,orderId) => ({resultType:'SUCCESS', success:{
       orderId, purchaserMatched:key===owner, ...receipts.get(orderId)
     }})

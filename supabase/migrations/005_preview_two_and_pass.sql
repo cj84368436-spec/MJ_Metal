@@ -6,7 +6,7 @@
 --
 -- 이 파일은 001~004를 지우지 않고 함수만 다시 정의한다.
 --   · `secret_five`     : state의 무료 미리보기 2장, test_unlock의 무료 팩 허용,
---                         test_pack_pass의 전 팩·1,900원 규칙
+--                         test_pack_pass의 전 팩·1,892원 규칙
 --   · `secret_five_ad`  : 무료 두 장 다음 한 장(겹친 카드의 세 번째)을 광고로 연다
 --
 -- 003에서 만든 pack2 전용 3,300원 이용권(`pack2_passes`)은 이미 산 기기를 위해
@@ -153,11 +153,11 @@ begin
       insert into all_passes(device_hash) values(device_key) on conflict do nothing;
       -- 이미 패스를 가진 기기는 새 주문을 만들지 않고 이 방만 연다.
       if found then
-        insert into daily_metrics as m(day,pack,pack_purchases,pack_krw) values(metric_day,r.pack,1,1900)
+        insert into daily_metrics as m(day,pack,pack_purchases,pack_krw) values(metric_day,r.pack,1,1892)
           on conflict(day,pack) do update set pack_purchases=m.pack_purchases+1, pack_krw=m.pack_krw+excluded.pack_krw;
       end if;
     else
-      price:=case r.pack when 'pack4' then 1500 else 1100 end;
+      price:=case r.pack when 'pack4' then 1496 else 1100 end;
       insert into daily_metrics as m(day,pack,room_purchases,room_krw) values(metric_day,r.pack,1,price)
         on conflict(day,pack) do update set room_purchases=m.room_purchases+1, room_krw=m.room_krw+excluded.room_krw;
     end if;

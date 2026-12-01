@@ -286,7 +286,6 @@ function App() {
     else
       page = (
         <CardStack
-          pack={pack}
           questions={draft.ids.map(
             (id) => pack.questions.find((q) => q.id === id)!,
           )}

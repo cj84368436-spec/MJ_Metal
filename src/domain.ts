@@ -40,12 +40,13 @@ export type AdState = "none" | "available" | "used";
 export type Product = "room" | "pack";
 /** 전 팩 자유이용 패스: 이 기기에서 만드는 모든 팩의 결과를 연다. */
 export const passName = "전 팩 자유이용 패스";
-export const passPriceKrw = 1900;
+/** 공급가 1,720원 + VAT 10% = 1,892원. 콘솔 판매가와 같은 값이다. */
+export const passPriceKrw = 1892;
 export const passPrice = passPriceKrw.toLocaleString("ko-KR") + "원";
 /** 무료 팩에서 남은 '통한 카드'를 열 때의 값. */
 export const extraCardKrw = 1100;
 /** 모든 팩이 함께 쓰는 무료 공개 안내. 두 조각을 나눠 화면에서 굵게 표시한다. */
-export const freeLead = "보내기 무료 · 둘 다 맞은";
+export const freeLead = "보내기 무료 · 마음이 통한";
 export const freeTail = "2장까지 무료";
 export const freePreviewText = freeLead + " " + freeTail;
 export type Referral = { room: string; guest: string };
@@ -56,14 +57,6 @@ export const price = (p: Pack) => (p.price_krw ? krw(p.price_krw) : "무료");
 export const roomPriceKrw = (p: Pack) => p.price_krw || extraCardKrw;
 export const roomPrice = (p: Pack) => krw(roomPriceKrw(p));
 export const isFree = (p: Pack) => p.price_krw === 0;
-/**
- * 팩 선택·카드 고르기 화면의 가격 안내. 어떤 팩이든 둘 다 맞은 두 장은 무료이고
- * 남은 '통한 카드'만 그 방에서 한 번 결제하거나 전 팩 패스로 연다.
- */
-export const packNote = (p: Pack, ownsPass = false) =>
-  ownsPass
-    ? "보내기 무료 · 패스로 4개 팩 결과까지 열려요"
-    : freePreviewText + " · 나머지 " + roomPrice(p);
 /**
  * 결제창이 실제로 부를 상품. 버튼에서 고른 상품을 그대로 따르되, 패스를 가진
  * 기기는 단건 과금 대상이 아니라서 패스 적용으로 고정한다(금액을 다시 받지 않는다).

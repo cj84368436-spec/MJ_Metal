@@ -29,7 +29,7 @@ export function Home({
   onSelect: (pack: Pack) => void;
   start: () => void;
 }) {
-  const { ownsPass: pass, roomLabel, passLabel } = useIapOffer(selected);
+  const { ownsPass: pass } = useIapOffer(selected);
   return (
     <section className="theme-screen">
       <h1 className="screen-title">
@@ -56,7 +56,7 @@ export function Home({
               <span className="pack-name">
                 <b>
                   {p.title}
-                  {i === 0 ? "?" : i >= 2 ? "…" : ""}
+                  {i === 0 ? "?" : i === 2 ? "…" : ""}
                 </b>
                 <small>{captions[i]}</small>
               </span>
@@ -81,11 +81,6 @@ export function Home({
             </>
           )}
         </p>
-        {!pass && (
-          <small className="theme-sub">
-            나머지 {roomLabel} · 전 팩 패스 {passLabel}
-          </small>
-        )}
         <button className="cta" onClick={start}>
           이 테마로 시작하기 <ArrowRight size={21} />
         </button>
