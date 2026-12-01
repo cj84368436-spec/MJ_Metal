@@ -182,7 +182,9 @@ export function Results({
       <h1 className="screen-title">{demo ? "예시 결과 보기" : "결과 보기"}</h1>
       <img
         className="room-result-pair"
-        src={asset("sketch/couple-result.png")}
+        src={asset("sketch/couple-duo.webp")}
+        width={720}
+        height={462}
         alt=""
       />
       <div className="paper-sheet room-result-summary">
