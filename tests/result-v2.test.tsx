@@ -47,7 +47,20 @@ it.each([0, 1, 2, 3, 4, 5])("renders only the disclosed cards and the pass at %i
     const card = view.querySelector(".room-open-card")!;
     expect(card.compareDocumentPosition(view.querySelector(".room-save")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
-  expect(view.querySelector(".pass-offer")?.textContent).toContain("1,892원");
+  const passOffer = view.querySelector(".pass-offer");
+  expect(passOffer !== null).toBe(hits > 0);
+  if (hits > 0) expect(passOffer?.textContent).toContain("1,892원");
+});
+
+it("keeps every paid CTA away when no card matched", async () => {
+  const result = matchCards(pack.questions.slice(0,5), Array(5).fill("yes"),
+    Array(5).fill("maybe"), false);
+  await act(async () => root.render(<Results pack={pack} result={result} unlocked={false}
+    ad="available" onNext={vi.fn()} onAdReward={vi.fn()} onPass={vi.fn()} again={vi.fn()} home={vi.fn()} />));
+  expect(view.querySelector(".pass-offer")).toBeNull();
+  expect(view.querySelector(".room-paywall")).toBeNull();
+  expect(view.querySelector(".room-next")).toBeNull();
+  expect(view.querySelector(".room-percent")).toBeNull();
 });
 
 it("opens with the pass selected and lets the buyer retry a missing catalogue", async () => {

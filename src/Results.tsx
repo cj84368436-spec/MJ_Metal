@@ -344,13 +344,15 @@ export function Results({
         </section>
       )}
 
-      <section className="paper-sheet pass-offer">
-        <h2>{passName}</h2>
-        <p>질문 팩 4개 · {passLabel}</p>
-        {ownsPass ? <strong>보유 중</strong> : !demo && onPass &&
-          <button className="cta" disabled={!canBuyPass || watching} onClick={onPass}>패스로 열기</button>}
-        {!demo && billingConfigured && (!canBuyPass || (!full && !canBuyRoom)) && <PriceRetry />}
-      </section>
+      {result.matched > 0 && (
+        <section className="paper-sheet pass-offer">
+          <h2>{passName}</h2>
+          <p>질문 팩 4개 · {passLabel}</p>
+          {ownsPass ? <strong>보유 중</strong> : !demo && onPass &&
+            <button className="cta" disabled={!canBuyPass || watching} onClick={onPass}>패스로 열기</button>}
+          {!demo && billingConfigured && (!canBuyPass || (!full && !canBuyRoom)) && <PriceRetry />}
+        </section>
+      )}
       <div className="actions">
         {demo ? (
           <button className="cta" onClick={again}>
