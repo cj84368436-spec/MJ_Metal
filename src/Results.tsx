@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Download, LockKeyhole, Play } from "lucide-react";
-import { AdState, Pack, passName, reading, Result } from "./domain";
-import { billingConfigured, liveIap } from "./iap";
+import { AdState, Pack, passName, resultTitle, Result } from "./domain";
+import { saveBase64Data } from "@apps-in-toss/web-framework";
+import { PriceRetry } from "./PriceRetry";
+import { billingConfigured } from "./iap";
 import { useIapOffer } from "./iapUi";
 import { useRewardedAd } from "./useRewardedAd";
-import { buzz, reduced } from "./bridge";
+import { buzz, native, reduced } from "./bridge";
 import { asset } from "./paths";
 import "./room-sketch.css";
 
@@ -71,7 +73,7 @@ async function exportImage(result: Result) {
   c.fillText("5장 중 " + result.matched + "장이 통했어요", 98, 404);
   c.fillStyle = "#B4493A";
   c.font = "500 34px sans-serif";
-  c.fillText("호감 확률 " + reading(result.matched).chance + "%", 98, 462);
+  c.fillText("우리 썸인가 · 함께 고른 카드만 담았어요", 98, 1220);
   c.fillStyle = "#7A7268";
   c.font = "400 30px sans-serif";
   let y = 560;
@@ -88,20 +90,26 @@ async function exportImage(result: Result) {
     c.fillText(row, 100, y);
     y += 84;
   }
+  if (native && saveBase64Data.isSupported()) {
+    await saveBase64Data({ data: canvas.toDataURL("image/png").split(",")[1], fileName: "우리-썸인가.png", mimeType: "image/png" });
+    return "결과 이미지를 저장했어요";
+  }
   const blob = await new Promise<Blob | null>((res) =>
     canvas.toBlob(res, "image/png"),
   );
   if (!blob) throw new Error();
   const file = new File([blob], "우리-썸인가.png", { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] }))
+  if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file] });
-  else {
+    return "결과 이미지를 공유했어요";
+  } else {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = file.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return "결과 이미지 다운로드를 시작했어요";
   }
 }
 type Props = {
@@ -111,6 +119,8 @@ type Props = {
   demo?: boolean;
   guest?: boolean;
   ad?: AdState;
+  toast?: (message: string) => void;
+  onNotifyHost?: () => void;
   onUnlock?: () => void;
   onPass?: () => void;
   onAdReward?: () => void | Promise<void>;
@@ -129,6 +139,8 @@ export function Results({
   demo,
   guest,
   ad = "none",
+  toast,
+  onNotifyHost,
   onUnlock,
   onPass,
   onAdReward,
@@ -139,14 +151,10 @@ export function Results({
   home,
 }: Props) {
   const ratio = usePercent(result.percent);
-  const analysis = reading(result.matched);
-  const chance = usePercent(analysis.chance);
-  // 패스를 산 기기는 단건으로 돈을 다시 내지 않는다. 이 방은 보유한 패스로 연다.
   const { ownsPass, roomLabel: spend, passLabel, canBuyRoom, canBuyPass } = useIapOffer(pack);
   const [initiallyOpen] = useState(
     () => new Set(result.opened.map((q) => q.id)),
   );
-  const [error, setError] = useState("");
   const [adError, setAdError] = useState("");
   useEffect(() => {
     buzz("success");
@@ -169,7 +177,7 @@ export function Results({
     }
   }
   const { status: phase, show } = useRewardedAd({
-    enabled: !demo && !full && !ownsPass && ad === "available" && !!onAdReward,
+    enabled: !demo && result.locked > 1 && !full && !ownsPass && ad === "available" && !!onAdReward,
     placementKey: pack.id,
     onReward: claimReward,
     onFailure: outcome => setAdError(outcome === "closed"
@@ -180,6 +188,10 @@ export function Results({
   return (
     <section className="room-sketch room-result">
       <h1 className="screen-title">{demo ? "예시 결과 보기" : "결과 보기"}</h1>
+      {guest && onNotifyHost && <button className="choice-row notify-host" onClick={onNotifyHost}>
+        보낸 사람에게 결과 알려주기 <ArrowRight size={18} />
+      </button>}
+      {!guest && !demo && <span className="delivery-badge">답함</span>}
       <img
         className="room-result-pair"
         src={asset("sketch/couple-duo.webp")}
@@ -188,16 +200,8 @@ export function Results({
         alt=""
       />
       <div className="paper-sheet room-result-summary">
-        <h2>
-          {result.matched ? (
-            <>
-              5장 중 <em>{result.matched}장</em>이 통했어요!
-            </>
-          ) : (
-            "이번엔 겹친 카드가 없어요"
-          )}
-        </h2>
-        <p>겹친 비율</p>
+        <h2>{resultTitle(result.matched)}</h2>
+        {result.matched > 2 && <><p>겹친 비율</p>
         <div className="room-ratio">
           <i className="room-rays" aria-hidden="true" />
           <strong
@@ -209,12 +213,15 @@ export function Results({
           </strong>
           <i className="room-rays" aria-hidden="true" />
         </div>
+        </>}
         <div
           className="room-result-count"
           role="img"
           aria-label={`전체 5장 중 겹친 카드 ${result.matched}장 · 겹치지 않은 카드 ${result.sealed}장`}
         >
-          {Array.from({ length: 5 }, (_, i) => (
+          {Array.from({ length: 5 }, (_, i) => result.matched <= 2 && i >= result.matched ? (
+            <span className="secret-back" key={i} aria-hidden="true">♡</span>
+          ) : (
             <img
               key={i}
               src={
@@ -228,49 +235,15 @@ export function Results({
         </div>
       </div>
 
-      <section
-        className={"paper-sheet room-reading " + analysis.next}
-        aria-label="속마음 분석"
-      >
-        <span className="room-reading-label">
-          <img src={asset("sketch/heart.png")} alt="" />
-          속마음 분석
-        </span>
-        <h2>{analysis.headline}</h2>
-        <div className="room-chance">
-          <span>호감 확률</span>
-          <strong
-            ref={chance.element}
-            aria-label={`호감 확률 ${analysis.chance}퍼센트`}
-          >
-            {chance.value}%
-          </strong>
-          <div className="room-chance-track" aria-hidden="true">
-            <i style={{ transform: `scaleX(${chance.value / 100})` }} />
-          </div>
-        </div>
-        <p>{analysis.body}</p>
-        {onNext && (
-          <p className="room-next-hint">
-            {nextTitle
-              ? `〈${nextTitle}〉팩에서는 더 깊은 질문이 있어요 🤭`
-              : "다음 팩에서는 더 깊은 질문이 있어요 🤭"}
-          </p>
-        )}
-        <small>
-          함께 고른 카드 수로 계산한 놀이용 수치예요.
-        </small>
-      </section>
-
       {!demo && pack.id !== "pack4" && (
         <button
           className="cta room-save"
           onClick={async () => {
             try {
-              await exportImage(result);
+              toast?.(await exportImage(result));
             } catch (e) {
               if ((e as Error).name !== "AbortError")
-                setError("이미지를 저장할 수 없어요. 다시 시도해주세요.");
+                toast?.("이미지를 저장할 수 없어요. 다시 시도해주세요.");
             }
           }}
         >
@@ -278,16 +251,6 @@ export function Results({
           결과 이미지 저장
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
-
-      <div className="room-result-context">
-        <strong>{guest ? "받은 카드 · 속마음 5장" : pack.title}</strong>
-        {!result.matched ? (
-          <p>서로 뭘 골랐는지는 알 수 없어요. 그것도 비밀이에요.</p>
-        ) : (
-          full && <p>카드마다 한마디까지 열렸어요.</p>
-        )}
-      </div>
       {result.opened.map((q) => (
         <article
           className="paper-sheet room-open-card"
@@ -313,36 +276,21 @@ export function Results({
         <section className="paper-sheet room-paywall">
           <LockKeyhole className="room-lock" aria-hidden="true" />
           <h2>나머지 {result.locked}장도 통했어요</h2>
-          <p>
-            둘 다 좋다고 한 카드예요. 카드마다 이어질 한마디까지 한 번에 열려요.
-          </p>
+          <strong className="pay-together">한 명만 결제하면 둘 다 열려요</strong>
           {demo ? (
             <small>예시라서 결제 없이 보여드려요.</small>
           ) : (
             <>
               {ownsPass && onPass ? (
-                <>
                   <button className="cta" onClick={onPass}>
                     {passName}로 이 방 열기
                   </button>
-                  <small className="pass-note">
-                    이미 산 패스를 쓰는 거라 추가 결제는 없어요. 앞으로
-                    만드는 네 팩 결과도 그대로 열려요.
-                  </small>
-                </>
               ) : (
                 <>
-                  <button className="cta" disabled={!canBuyRoom || watching} onClick={onUnlock}>
-                    나머지 {result.locked}장 열기 · {spend}
+                  <p>이번 방 {spend} · 전 팩 {passLabel}</p>
+                  <button className="cta" disabled={(!canBuyRoom && !canBuyPass) || watching} onClick={onUnlock}>
+                    잠긴 카드 열기
                   </button>
-                  {billingConfigured && !canBuyRoom && !canBuyPass && (
-                    <small className="pass-note">{liveIap ? "가격을 확인할 수 없으면 내 카드함에서 구매 내역을 복원해주세요." : "토스 앱에서 구매할 수 있어요."}</small>
-                  )}
-                  {onPass && (
-                    <button className="text-btn room-pass" disabled={!canBuyPass || watching} onClick={onPass}>
-                      {passLabel} {passName}로 4개 팩 다 열기
-                    </button>
-                  )}
                 </>
               )}
               {phase !== "disabled" && (
@@ -359,10 +307,6 @@ export function Results({
                         ? "광고 보는 중…"
                         : "광고 보고 1장 무료로 더 열기"}
                   </button>
-                  <small className="ad-note">
-                    광고를 끝까지 보면 이 방의 통한 카드 1장이 바로 열려요.
-                    방마다 한 번이에요.
-                  </small>
                   {adError && (
                     <small className="ad-note ad-error" role="alert">
                       {adError}
@@ -380,17 +324,10 @@ export function Results({
         </section>
       )}
 
-      {result.sealed > 0 && (
-        <p className="sealed">
-          아쉽게 엇갈린 질문 {result.sealed}장 · 누가 뭘 골랐는지는 알 수
-          없어요.
-        </p>
-      )}
-
       {!demo && onNext && (
         <section className="room-next">
           <h2>{nextTitle ? "다음 팩 · " + nextTitle : "다음 단계 팩"}</h2>
-          <p>다음 팩 질문 카드도 바로 확인하고 이어서 보내볼 수 있어요.</p>
+
           <button className="cta" disabled={replayBusy} onClick={onNext}>
             {replayBusy
               ? "새 카드 고르는 중…"
@@ -402,6 +339,13 @@ export function Results({
         </section>
       )}
 
+      <section className="paper-sheet pass-offer">
+        <h2>{passName}</h2>
+        <p>질문 팩 4개 · {passLabel}</p>
+        {ownsPass ? <strong>보유 중</strong> : !demo && onPass &&
+          <button className="cta" disabled={!canBuyPass || watching} onClick={onPass}>패스로 열기</button>}
+        {!demo && billingConfigured && (!canBuyPass || (!full && !canBuyRoom)) && <PriceRetry />}
+      </section>
       <div className="actions">
         {demo ? (
           <button className="cta" onClick={again}>
@@ -417,9 +361,6 @@ export function Results({
                   ? "이번엔 내가 새 5장 보내기"
                   : "같은 팩으로 새 5장"}
             </button>
-            <small className="center-note">
-              방금 답한 다섯 장은 빼고 골라요.
-            </small>
             <button className="text-btn" onClick={home}>
               다른 팩 보기
             </button>

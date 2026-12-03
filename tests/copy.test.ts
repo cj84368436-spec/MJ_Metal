@@ -55,7 +55,7 @@ describe("카드 문구 정책", () => {
   });
   it("팩 제목은 썸의 온도차를 드러낸다", () => {
     expect(packs.map((p) => p.title)).toEqual([
-      "우리 썸인가",
+      "설레는 시작",
       "내가 그렇게 좋아?",
       "질투 나는데",
       "썸 끝내기",
@@ -85,26 +85,26 @@ describe("화면 가격 안내와 팩 소개", () => {
       "src/Home.tsx",
       "src/Setup.tsx",
       "src/Results.tsx",
-      "supabase/migrations/005_preview_two_and_pass.sql",
+      "supabase/migrations/007_v2_rooms.sql",
     ];
     for (const file of files)
       expect(readFileSync(file, "utf8"), file).not.toMatch(/1,500원|1500|1,900원|1900/);
     // 콘솔 등록안(공급가+VAT 10%)과 앱 화면·서버 규칙의 숫자가 같아야 한다.
-    expect(readFileSync("src/questions.json", "utf8")).toContain('"price_krw": 1496');
+    expect(readFileSync("src/questions.json", "utf8")).not.toContain('"price_krw": 1496');
     expect(readFileSync("src/domain.ts", "utf8")).toContain("passPriceKrw = 1892");
     expect(
-      readFileSync("supabase/migrations/005_preview_two_and_pass.sql", "utf8"),
-    ).toMatch(/pack4' then 1496/);
+      readFileSync("supabase/migrations/007_v2_rooms.sql", "utf8"),
+    ).toContain('price:=1100;');
     const launch = readFileSync("deploy/launch.md", "utf8");
-    expect(launch).toContain("| 1360원 | 1496원 |");
+    expect(launch).toContain("| 1000원 | 1100원 |");
     expect(launch).toContain("| 1720원 | 1892원 |");
   });
-  it("팩2~4도 두 장까지 무료라는 사실을 홈에서 숨기지 않는다", () => {
+  it("팩2~4도 한 장 무료라는 사실을 홈에서 숨기지 않는다", () => {
     // 모든 팩이 2장 무료이므로 "결과는 결제"처럼 다른 규칙을 알리는 문구를 쓰지 않는다.
     for (const file of ["src/Home.tsx", "src/Setup.tsx"])
       expect(readFileSync(file, "utf8"), file).not.toContain("결과는 결제");
     // 홈·카드 고르기 화면 모두 같은 무료 공개 문구를 쓴다.
-    expect(freePreviewText).toBe("보내기 무료 · 마음이 통한 2장까지 무료");
+    expect(freePreviewText).toBe("보내기 무료 · 마음이 통한 1장 무료");
     expect(readFileSync("src/Home.tsx", "utf8")).toContain("freeTail");
   });
   it("테마·카드 고르기 화면에는 가격 안내 줄을 다시 넣지 않는다", () => {

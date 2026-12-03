@@ -3,7 +3,7 @@ import data from "./questions.json";
 // 화면 문구의 유일한 출처는 questions.json이다.
 //
 // 결제 모델(5.0): 방을 만들고 보내는 것은 모든 팩에서 무료다. 두 사람이 답을
-// 마치면 결과 화면에서 둘 다 yes인 카드를 두 장까지 무료로 열어 주고, 나머지
+// 마치면 결과 화면에서 둘 다 yes인 카드를 한 장 무료로 열어 주고, 나머지
 // '통한 카드'와 카드별 한마디는 그 방에서 한 번 결제(단건)하거나 전 팩 자유이용
 // 패스로 잠금 해제한다. 무료 팩도 예외가 아니다. 상대의 답이나 서로 다른 카드는
 // 어떤 경우에도 공개하지 않는다.
@@ -32,7 +32,7 @@ export const packs: Pack[] = (data.packs as Pack[]).map((pack) => ({
   })),
 }));
 /** 잠금 해제 전에 무료로 열리는 겹친 카드 수. */
-export const previewCards = 2;
+export const previewCards = 1;
 /** 방마다 한 번, 보상형 광고로 더 여는 카드 수. */
 export const adBonusCards = 1;
 /** 결과 화면의 광고 보상 상태. none이면 광고 버튼을 숨긴다. */
@@ -47,7 +47,7 @@ export const passPrice = passPriceKrw.toLocaleString("ko-KR") + "원";
 export const extraCardKrw = 1100;
 /** 모든 팩이 함께 쓰는 무료 공개 안내. 두 조각을 나눠 화면에서 굵게 표시한다. */
 export const freeLead = "보내기 무료 · 마음이 통한";
-export const freeTail = "2장까지 무료";
+export const freeTail = "1장 무료";
 export const freePreviewText = freeLead + " " + freeTail;
 export type Referral = { room: string; guest: string };
 export const lockedText = "둘 다 좋다고 한 카드예요.";
@@ -123,7 +123,7 @@ export function matchCards(
   const matched = questions.filter(
     (_, i) => host[i] === "yes" && guest[i] === "yes",
   );
-  const free = previewCards + (adBonus ? adBonusCards : 0);
+  const free = previewCards + (adBonus && matched.length - previewCards > 1 ? adBonusCards : 0);
   const opened = matched.slice(0, unlocked ? matched.length : free);
   const bonus = unlocked || !adBonus ? undefined : opened[previewCards];
   return {
@@ -136,56 +136,13 @@ export function matchCards(
   };
 }
 
-// 결과 화면의 심리 분석. 문항마다 '둘 다 yes'가 얼마나 쌓였는지로 호감 확률을
-// 매기고, 그 상태에서 바로 할 수 있는 다음 행동을 함께 고른다. 실제 상대의
-// 답이나 감정을 맞히는 값이 아니라 참고용 추정치다.
-export type Reading = {
-  /** 호감 확률(%). */
-  chance: number;
-  /** 한 줄 결론. */
-  headline: string;
-  /** 두 문장 이내의 설명. */
-  body: string;
-  /** 이 단계에서 권하는 다음 행동. */
-  next: "confess" | "next-pack" | "other-pack";
-};
-const readings: Reading[] = [
-  {
-    chance: 32,
-    headline: "하나도 안 겹쳤는데… 혹시 일부러 피해간 건 아니죠?",
-    body: "둘이 함께 고른 카드가 없어요. 각자의 선택은 비밀로 남아요.",
-    next: "other-pack",
-  },
-  {
-    chance: 40,
-    headline: "한 장은 겹쳤네요, 우연이라기엔 좀 아쉽죠?",
-    body: "열린 카드에서 두 사람이 함께 고른 질문을 확인할 수 있어요.",
-    next: "other-pack",
-  },
-  {
-    chance: 48,
-    headline: "두 장 통했으면 이제 모른 척은 못 하겠네요.",
-    body: "두 질문을 다시 펼쳐 보고 이야기하고 싶은 카드를 골라보세요.",
-    next: "other-pack",
-  },
-  {
-    chance: 74,
-    headline: "절반 넘게 통했는데, 슬슬 눈치채셨을걸요?",
-    body: "다섯 질문 중 세 질문에서 선택이 겹쳤어요. 각자의 다른 선택은 비밀이에요.",
-    next: "next-pack",
-  },
-  {
-    chance: 86,
-    headline: "네 장이나 맞았으면 이제 친구 사이는 좀 억지죠.",
-    body: "함께 고른 네 가지 질문 중 어떤 카드가 가장 기억에 남나요?",
-    next: "next-pack",
-  },
-  {
-    chance: 94,
-    headline: "다섯 장 다 통했는데, 오늘 그냥 들어가실 거예요?",
-    body: "처음부터 마지막 질문까지 다섯 번 모두 선택이 겹쳤어요.",
-    next: "confess",
-  },
-];
-export const reading = (matched: number): Reading =>
-  readings[Math.max(0, Math.min(5, matched))];
+export function resultTitle(matched: number) {
+  return matched === 0 ? "다섯 장 모두 비밀로 남았어요" : `5장 중 ${matched}장이 통했어요!`;
+}
+
+export type Delivery = "아직 안 보냄" | "보냄" | "열람함" | "답함";
+export function deliveryStatus(answered: boolean, seen: boolean, sent: boolean): Delivery {
+  if (answered) return "답함";
+  if (seen) return "열람함";
+  return sent ? "보냄" : "아직 안 보냄";
+}

@@ -62,7 +62,7 @@ beforeEach(() => {
     if (url === endpoint) {
       calls.push(body);
       switch (body.action) {
-        case "prepare": result = { intentId: "intent-1", sku: "premium" }; break;
+        case "prepare": result = { intentId: "intent-1", sku: "basic" }; break;
         case "grant": result = { ok: grantOk }; break;
         case "entitlement": result = { hasPass: owns }; break;
         case "applyPass": result = { ok: owns }; break;
@@ -96,7 +96,7 @@ it("persists the prepared room before checkout and grants only the callback orde
   await vi.waitFor(() => expect(sdk.IAP.createOneTimePurchaseOrder).toHaveBeenCalledOnce());
   expect(calls).toContainEqual({ action: "prepare", anonKey: "stable-user", id: request.id, token: request.token, product: "room" });
   expect(JSON.stringify(localStorage)).toContain("intent-1");
-  expect(purchase.options.sku).toBe("premium");
+  expect(purchase.options.sku).toBe("basic");
   await expect(checkoutIap(request)).rejects.toThrow();
   expect(await purchase.options.processProductGrant({ orderId: "paid" })).toBe(true);
   expect(calls).toContainEqual({ action: "grant", anonKey: "stable-user", intentId: "intent-1", orderId: "paid" });
@@ -116,7 +116,7 @@ it("recovers the exact failed grant after restart and acknowledges only a verifi
   expect(cleanup).toHaveBeenCalledOnce();
   vi.resetModules();
   const { restoreIap } = await import("../src/iap");
-  const pending = { orders: [{ sku: "premium", orderId: "pending", paymentCompletedDate: new Date().toISOString() }] };
+  const pending = { orders: [{ sku: "basic", orderId: "pending", paymentCompletedDate: new Date().toISOString() }] };
   sdk.IAP.getPendingOrders.mockResolvedValueOnce(pending);
   await expect(restoreIap()).rejects.toThrow();
   expect(sdk.IAP.completeProductGrant).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ it("releases a prepared checkout when the native payment sheet reports cancellat
 
 it("stops before charging when the server prepared a different SKU", async () => {
   const { checkoutIap } = await import("../src/iap");
-  await expect(checkoutIap({ ...request, pack: packs[0] })).rejects.toThrow();
+  await expect(checkoutIap({ ...request, product: "pack" })).rejects.toThrow();
   expect(calls.at(-1)?.action).toBe("cancel");
   expect(sdk.IAP.createOneTimePurchaseOrder).not.toHaveBeenCalled();
 });

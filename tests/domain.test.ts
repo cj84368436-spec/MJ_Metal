@@ -10,7 +10,7 @@ import {
   passPrice,
   isFree,
   previewCards,
-  reading,
+  resultTitle,
   packAfter,
   checkoutProduct,
   Answer,
@@ -21,7 +21,7 @@ const five = pack.questions.slice(0, 5);
 const yes: Answer[] = Array(5).fill("yes");
 describe("질문 팩과 선택", () => {
   it("팩별로 15개의 고유 문항, 정확한 가격과 답 3개를 제공한다", () => {
-    expect(packs.map((p) => p.price_krw)).toEqual([0, 1100, 1100, 1496]);
+    expect(packs.map((p) => p.price_krw)).toEqual([0, 1100, 1100, 1100]);
     expect(
       new Set(packs.flatMap((p) => p.questions.map((q) => q.id))).size,
     ).toBe(60);
@@ -79,14 +79,14 @@ describe("결과 공개와 잠금 해제", () => {
         });
       }
   });
-  it("잠금 해제 전에는 통한 카드 두 장까지, 해제 후에는 통한 카드 전부를 연다", () => {
+  it("잠금 해제 전에는 통한 카드 한 장까지, 해제 후에는 통한 카드 전부를 연다", () => {
     const guest: Answer[] = ["yes", "maybe", "yes", "yes", "no"];
     const preview = matchCards(five, yes, guest, false);
-    expect(previewCards).toBe(2);
+    expect(previewCards).toBe(1);
     expect(preview.matched).toBe(3);
     expect(preview.percent).toBe(60);
-    expect(preview.opened.map((q) => q.id)).toEqual([five[0].id, five[2].id]);
-    expect(preview.locked).toBe(1);
+    expect(preview.opened.map((q) => q.id)).toEqual([five[0].id]);
+    expect(preview.locked).toBe(2);
     expect(preview.sealed).toBe(2);
     expect(JSON.stringify(preview)).not.toContain(five[1].question);
     expect(JSON.stringify(preview)).not.toContain(five[3].question);
@@ -99,18 +99,18 @@ describe("결과 공개와 잠금 해제", () => {
     expect(full.locked).toBe(0);
     expect(full.sealed).toBe(2);
   });
-  it("두 장만 통하면 잠글 카드가 없고, 세 장부터 한 장이 잠긴다", () => {
+  it("두 장이 통하면 한 장이 잠기고 네 장이 통하면 세 장이 잠긴다", () => {
     const two = matchCards(five, yes, ["yes", "no", "yes", "no", "no"], false);
-    expect(two.opened).toHaveLength(2);
-    expect(two.locked).toBe(0);
+    expect(two.opened).toHaveLength(1);
+    expect(two.locked).toBe(1);
     const four = matchCards(
       five,
       yes,
       ["yes", "yes", "yes", "yes", "no"],
       false,
     );
-    expect(four.opened).toHaveLength(2);
-    expect(four.locked).toBe(2);
+    expect(four.opened).toHaveLength(1);
+    expect(four.locked).toBe(3);
   });
   it("미완료 응답으로 결과를 만들지 않는다", () => {
     expect(() => matchCards(five, yes, [], false)).toThrow();
@@ -121,10 +121,9 @@ describe("결과 공개와 잠금 해제", () => {
     expect(bonus.opened.map((q) => q.id)).toEqual([
       five[0].id,
       five[2].id,
-      five[3].id,
     ]);
-    expect(bonus.locked).toBe(1);
-    expect(bonus.adBonusId).toBe(five[3].id);
+    expect(bonus.locked).toBe(2);
+    expect(bonus.adBonusId).toBe(five[2].id);
     expect(JSON.stringify(bonus)).not.toContain(five[4].question);
     const full = matchCards(five, yes, guest, true, true);
     expect(full.opened).toHaveLength(4);
@@ -139,8 +138,8 @@ describe("결과 공개와 잠금 해제", () => {
       false,
       true,
     );
-    expect(two.opened).toHaveLength(2);
-    expect(two.locked).toBe(0);
+    expect(two.opened).toHaveLength(1);
+    expect(two.locked).toBe(1);
     expect(two.adBonusId).toBeUndefined();
   });
 });
@@ -150,12 +149,12 @@ describe("가격 구조", () => {
     expect(price(packs[0])).toBe("무료");
     expect(roomPriceKrw(packs[0])).toBe(1100);
     expect(roomPrice(packs[0])).toBe("1,100원");
-    expect(roomPrice(packs[3])).toBe("1,496원");
+    expect(roomPrice(packs[3])).toBe("1,100원");
   });
-  it("팩4 단건 가격은 1,496원으로 콘솔 판매가와 같은 숫자를 쓴다", () => {
-    expect(roomPriceKrw(packs[3])).toBe(1496);
+  it("팩4 단건 가격은 1,100원으로 콘솔 판매가와 같은 숫자를 쓴다", () => {
+    expect(roomPriceKrw(packs[3])).toBe(1100);
     // 화면에는 세 자리 구분자가 붙여진다.
-    expect(roomPrice(packs[3])).toBe("1,496원");
+    expect(roomPrice(packs[3])).toBe("1,100원");
   });
   it("전 팩 패스는 1,892원이다", () => {
     expect(passPrice).toBe("1,892원");
@@ -171,37 +170,7 @@ describe("결제창 상품 선택", () => {
     expect(checkoutProduct("pack", true)).toBe("pack");
   });
 });
-describe("결과 심리 분석", () => {
-  it("통한 카드 수에 따라 호감 확률과 다음 행동이 정해진다", () => {
-    const table = [
-      [5, 94, "confess"],
-      [4, 86, "next-pack"],
-      [3, 74, "next-pack"],
-      [2, 48, "other-pack"],
-      [1, 40, "other-pack"],
-      [0, 32, "other-pack"],
-    ] as const;
-    for (const [matched, chance, next] of table) {
-      const r = reading(matched);
-      expect(r.chance).toBe(chance);
-      expect(r.next).toBe(next);
-      expect(r.headline.length).toBeGreaterThan(4);
-      expect(r.body.length).toBeGreaterThan(10);
-    }
-  });
-  it("통한 카드가 많을수록 호감 확률이 높고, 교과서 문구를 쓰지 않는다", () => {
-    let previous = 0;
-    for (let matched = 0; matched <= 5; matched++) {
-      const r = reading(matched);
-      expect(r.chance).toBeGreaterThan(previous);
-      previous = r.chance;
-      expect(r.headline + " " + r.body).not.toMatch(
-        /말해보세요|해보세요|권해요|중요해요|필요가 있습니다/,
-      );
-    }
-  });
-  it("범위를 벗어난 값은 양 끝으로 맞춘다", () => {
-    expect(reading(-1).chance).toBe(32);
-    expect(reading(9).chance).toBe(94);
-  });
+it("결과 제목은 상대의 마음을 추측하지 않는다", () => {
+  expect(resultTitle(0)).toBe("다섯 장 모두 비밀로 남았어요");
+  for (let n = 1; n <= 5; n++) expect(resultTitle(n)).toBe(`5장 중 ${n}장이 통했어요!`);
 });

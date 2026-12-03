@@ -7,6 +7,8 @@ import {
   Product,
   Referral,
   validateFive,
+  deliveryStatus,
+  type Delivery,
 } from "./domain";
 import { applyNewRoomPass, billingConfigured, checkoutIap, iapSnapshot, liveIap, requireIapConfig } from "./iap";
 import * as mock from "./mockStore";
@@ -62,7 +64,7 @@ async function rpc<T>(op: string, args: object): Promise<T> {
     apikey: apiKey,
   };
   if (apiKey.startsWith("ey")) headers.Authorization = "Bearer " + apiKey;
-  const fn = adFunction(op) ? "secret_five_ad" : "secret_five";
+  const fn = op === "reserve_share" ? "reserve_secret_five_share" : op === "deliveries" ? "secret_five_deliveries" : adFunction(op) ? "secret_five_ad" : "secret_five";
   const response = await fetch(endpoint + "/rest/v1/rpc/" + fn, {
     method: "POST",
     headers,
@@ -82,7 +84,7 @@ async function rpc<T>(op: string, args: object): Promise<T> {
 export const recent = (p: Pack) =>
   shared ? get<string[][]>("recent." + p.id, []) : mock.recent(p);
 type Credentials = { id: string; host: string; guest: string };
-type Entry = Credentials & { packId: string; done: boolean; created: number; checkLivePass?: boolean };
+type Entry = Credentials & { packId: string; done: boolean; created: number; seen?: boolean; sharedOnce?: boolean; checkLivePass?: boolean };
 function credentials(): Credentials {
   return {
     id: Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) =>
@@ -172,6 +174,7 @@ export function myRooms() {
               id: e.id,
               pack: packs.find((p) => p.id === e.packId)!,
               done: e.done,
+              delivery: deliveryStatus(e.done, !!e.seen, !!e.sharedOnce),
               created: e.created,
             },
           ]
@@ -180,6 +183,7 @@ export function myRooms() {
     .sort((a, b) => b.created - a.created);
 }
 export type RoomData = {
+  delivery: Delivery;
   pack: Pack;
   nick: string;
   created: number;
@@ -191,6 +195,9 @@ export type RoomData = {
   result: Result | null;
 };
 type Snapshot = {
+  shared_at?: string | null;
+  guest_seen_at?: string | null;
+  guest_answered_at?: string | null;
   pack: string;
   nick: string;
   created: number;
@@ -269,12 +276,13 @@ export async function viewRoom(
         mock.markAdBonusSeen(id);
       }
     }
-    ad = info ? (info.bonus ? "used" : "available") : "none";
+    ad = info ? (info.bonus ? "used" : result.locked > 1 ? "available" : "none") : "none";
   }
-  if (host && !host.done && result) put("host." + id, { ...host, done: true });
+  const delivery = rememberDelivery(id, s, result !== null);
   return {
     pack,
     nick: s.nick,
+    delivery,
     created: s.created,
     guestToken: guest ?? host!.guest,
     unlocked,
@@ -341,6 +349,38 @@ export async function claimAdBonus(id: string, guest: string | null) {
     await rpc("ad_reward", { id, token });
   }
   mock.markAdBonusSeen(id);
+}
+type Stamps = Pick<Snapshot, "shared_at" | "guest_seen_at" | "guest_answered_at">;
+function rememberDelivery(id: string, stamps: Stamps, answered: boolean) {
+  const host = get<Entry | null>("host." + id, null);
+  const done = !!(answered || stamps.guest_answered_at || host?.done);
+  const seen = !!(stamps.guest_seen_at || host?.seen);
+  const sharedOnce = !!(stamps.shared_at || host?.sharedOnce);
+  if (host && (done !== host.done || seen !== !!host.seen || sharedOnce !== !!host.sharedOnce))
+    put("host." + id, { ...host, done, seen, sharedOnce });
+  return deliveryStatus(done, seen, sharedOnce);
+}
+export async function recordShare(id: string) {
+  if (!shared) return mock.recordShare(id);
+  const host = get<Entry | null>("host." + id, null);
+  if (!host) throw new Error(messages.INVALID_LINK);
+  put("host." + id, { ...host, sharedOnce: true });
+  await rpc("shared", { id, token: host.host });
+}
+export async function reserveShareReward(id: string, userKey: string) {
+  const host = get<Entry | null>("host." + id, null);
+  if (!shared || !host) return false;
+  const result = await rpc<{ reserved: boolean }>("reserve_share", { id, token: host.host, userKey });
+  return result.reserved === true;
+}
+export async function refreshDeliveries() {
+  if (!shared) return;
+  const rooms = myRooms().filter(room => !room.done);
+  for (let offset = 0; offset < rooms.length; offset += 32) {
+    const seats = rooms.slice(offset, offset + 32).map(({ id }) => ({ id, token: get<Entry | null>("host." + id, null)?.host }));
+    const rows = await rpc<(Stamps & { id: string; answered: boolean })[]>("deliveries", { seats });
+    for (const row of rows) rememberDelivery(row.id, row, row.answered);
+  }
 }
 export async function setNickname(id: string, nick: string) {
   if (!shared) return mock.setNickname(id, nick);

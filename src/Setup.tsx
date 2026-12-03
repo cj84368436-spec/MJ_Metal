@@ -7,7 +7,8 @@ import {
   Product,
   passName,
 } from "./domain";
-import { liveIap } from "./iap";
+import { PriceRetry } from "./PriceRetry";
+import { billingConfigured, liveIap } from "./iap";
 import { useIapOffer } from "./iapUi";
 import { recent } from "./store";
 import { asset } from "./paths";
@@ -64,11 +65,6 @@ export function Setup({
               </button>
             </div>
           </div>
-          {pack.id === "pack4" && (
-            <p className="notice small">
-              늦은 밤 단둘일 때 꺼내기 어려운 질문만 담았어요.
-            </p>
-          )}
         </>
       ) : (
         <>
@@ -126,7 +122,7 @@ export function Setup({
 export function Purchase({
   pack,
   remaining,
-  initial = "room",
+  initial = "pack",
   cancel,
   confirm,
 }: {
@@ -141,7 +137,8 @@ export function Purchase({
   // 버튼에서 고른 상품을 그대로 따르되, 패스 보유자는 패스 적용으로 고정한다.
   const { ownsPass, roomLabel, passLabel, canBuyPass, canBuyRoom } = useIapOffer(pack);
   const controller = useRef<AbortController>();
-  const product = checkoutProduct(selection, ownsPass);
+  const preferred = remaining === 0 ? "pack" : !canBuyPass && canBuyRoom ? "room" : selection;
+  const product = checkoutProduct(preferred, ownsPass);
   const passOnly = product === "pack";
   const ref = useRef<HTMLDialogElement>(null),
     timer = useRef(0),
@@ -220,17 +217,13 @@ export function Purchase({
           ? passName + "로 열기"
           : "통한 카드 " + remaining + "장 더 열기"}
       </h1>
-      <p>
-        {passOnly
-          ? "이 방도 같이 열리고 앞으로 만드는 네 팩 결과도 모두 열려요."
-          : "둘 다 좋다고 한 카드와 이어질 한마디를 두 사람 모두 볼 수 있어요."}
-      </p>
+      <p className="pay-together">한 명만 결제하면 둘 다 열려요</p>
       {ownsPass ? (
         <p className="sheet-price">이미 보유한 패스 · 추가 결제 없음</p>
       ) : (
         <fieldset className="offers" disabled={state !== "ready"}>
           <legend>이용 범위 선택</legend>
-          {(["room", "pack"] as const).map((value) => (
+          {(["pack", "room"] as const).filter(value => value !== "room" || remaining > 0).map((value) => (
             <label
               key={value}
               className={product === value ? "offer active" : "offer"}
@@ -258,9 +251,7 @@ export function Purchase({
           ))}
         </fieldset>
       )}
-      <p className="notice small">
-        서로 다른 카드는 끝까지 비밀로 남아요. 상대의 답도 보이지 않아요.
-      </p>
+      {billingConfigured && (!canBuyPass || (remaining > 0 && !canBuyRoom)) && <PriceRetry />}
       <button className="cta" disabled={state !== "ready" || !canConfirm} onClick={purchase}>
         {state === "paying"
           ? "여는 중…"
@@ -275,7 +266,7 @@ export function Purchase({
       <small className="sheet-note">
         {ownsPass
           ? "보유한 패스가 적용돼요 · 실제 청구 금액 0원"
-          : liveIap ? "결제 금액은 토스 결제창에서 확인할 수 있어요." : "모의 결제 · 실제 청구 금액 0원"}
+          : liveIap ? null : "모의 결제 · 실제 청구 금액 0원"}
       </small>
       {error && <p role="alert">{error}</p>}
     </dialog>

@@ -191,7 +191,7 @@ export function CardStack({
                 : "링크 만드는 중…"
               : guest
                 ? "답 보내기"
-                : "카드 봉인하고 보내기"}
+                : "카드 봉인하기"}
             <ArrowRight size={18} />
           </button>
         </div>

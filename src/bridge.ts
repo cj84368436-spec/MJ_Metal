@@ -1,6 +1,8 @@
 import { appRoute, browserPath, invitationFromLaunch } from "./paths";
 import {
   closeView,
+  grantPromotionReward,
+  User,
   generateHapticFeedback,
   getSafeAreaInsets,
   getSchemeUri,
@@ -196,4 +198,33 @@ export async function inviteURL(route: string, shared: boolean) {
     }
   }
   return location.origin + browserPath(route);
+}
+
+const promotionCode = import.meta.env.VITE_TOSS_PROMOTION_CODE?.trim();
+export function shareMissionAvailable() {
+  try {
+    return !!promotionCode && native && grantPromotionReward.isSupported() && User.getAnonymousKey.isSupported();
+  } catch {
+    return false;
+  }
+}
+
+export async function rewardCompletedShare(reserve: (key: string) => Promise<boolean>) {
+  if (!shareMissionAvailable()) return;
+  try {
+    const user = await User.getAnonymousKey();
+    if (user?.type !== "HASH" || !user.hash) return;
+    const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    const cache = "secret-five.share-mission." + user.hash;
+    if (localStorage.getItem(cache) === day || !(await reserve(user.hash))) return;
+    // Persist before calling the SDK. A timeout can follow a successful payout.
+    localStorage.setItem(cache, day);
+    const reward = await grantPromotionReward({ params: { promotionCode: promotionCode!, amount: 5 } });
+    if (reward === undefined) return;
+    return typeof reward === "object" && "key" in reward && reward.key
+      ? "카드를 보내고 5원을 받았어요"
+      : "오늘의 미션 지급을 확인하지 못했어요";
+  } catch {
+    return "미션 지급을 확인하지 못했어요";
+  }
 }

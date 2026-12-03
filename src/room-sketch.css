@@ -292,91 +292,6 @@
   color: var(--wine);
 }
 
-/* 결과 화면 심리 분석 카드 */
-.room-reading {
-  display: grid;
-  gap: 7px;
-  justify-items: center;
-  margin-top: 14px;
-  padding: 5% 4% 4.5%;
-}
-
-.room-reading-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--wine);
-  font: clamp(13px, 4.4cqi, 16px) var(--hand);
-}
-
-.room-reading-label img {
-  width: 20px;
-  height: auto;
-}
-
-.room-reading h2 {
-  margin: 0;
-  font-size: clamp(19px, 6.8cqi, 28px);
-  line-height: 1.28;
-  text-wrap: balance;
-}
-
-.room-reading p {
-  margin: 0;
-  font-size: clamp(14px, 4.8cqi, 18px);
-}
-
-.room-reading small {
-  font-size: clamp(11px, 3.6cqi, 13px);
-}
-
-.room-reading p.room-next-hint {
-  margin-top: 2px;
-  color: var(--wine);
-  font-size: clamp(13px, 4.4cqi, 16px);
-  line-height: 1.4;
-}
-
-.room-chance {
-  display: grid;
-  gap: 1px;
-  justify-items: center;
-  width: 100%;
-  margin-top: 2px;
-}
-
-.room-chance span {
-  font-size: clamp(12px, 4cqi, 15px);
-  color: var(--sub);
-}
-
-.room-chance strong {
-  color: var(--wine);
-  font: clamp(30px, 10.5cqi, 44px) / 1.1 var(--hand);
-}
-
-.room-chance-track {
-  width: 62%;
-  height: clamp(7px, 2.2cqi, 10px);
-  margin-top: 2px;
-  border-radius: 999px;
-  background: #ecd9cd;
-  overflow: hidden;
-}
-
-.room-chance-track i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--wine);
-  transform-origin: left center;
-}
-
-.room-pass {
-  color: var(--wine);
-  font-size: clamp(13px, 4.2cqi, 16px);
-}
-
 /* 다음 단계 팩 유도 */
 .room-next {
   display: grid;
@@ -401,7 +316,6 @@
   font-size: clamp(13px, 4.5cqi, 17px);
 }
 
-.room-chance strong,
 .room-percent {
   font-variant-numeric: tabular-nums;
   min-width: 3ch;
@@ -431,8 +345,7 @@
 }
 @media (max-width: 375px) {
   .room-paywall,
-  .room-letter,
-  .room-reading {
+  .room-letter {
     padding: 17px 15px;
   }
   .room-paywall > button {
@@ -451,3 +364,22 @@
     margin-top: 0;
   }
 }
+
+.sender-nick, .link-expiry, .sent-preview, .pass-offer, .notify-host,
+.room-share-details summary, .delivery-badge, .mission-badge {
+  font-family: var(--hand);
+}
+.sender-nick { display: block; margin: 1rem 0; text-align: left; }
+.sender-nick span { font-size: .9em; }
+.sender-nick input { display: block; width: 100%; margin-top: .35rem; padding: .75rem; font: inherit; border: 2px solid var(--ink); border-radius: 12px 15px 13px 10px; background: #fff8ee; }
+.delivery-badge, .mission-badge { display: inline-block; padding: .3rem .75rem; border-radius: 14px; background: #ffe9d4; color: var(--wine); }
+.room-wait .delivery-badge { margin-bottom: .45rem; }
+.link-expiry { font-size: 1rem; line-height: 1.4; }
+.sent-preview, .pass-offer { padding: 4% 5%; }
+.room-share-details summary { font-size: 1.05rem; color: var(--ink); }
+.sent-preview ol { padding-left: 1.6rem; line-height: 1.6; }
+.notify-host { justify-content: center; width: 100%; margin-top: .75rem; }
+.room-result-count .secret-back { flex: 0 1 17%; aspect-ratio: 3 / 4; display: grid; place-items: center; border: 2px solid var(--wine); outline: 1px dashed #e0ad98; outline-offset: -6px; border-radius: 9px 12px 8px 10px; background: #87354b; color: #fff0da; font: 1.6rem var(--hand); }
+.pass-offer { margin: 1rem 0; }
+.pass-offer h2, .pass-offer p { margin: .5rem 0; }
+.pay-together { display: block; margin: .6rem 0; font: 1.18rem var(--hand); color: var(--wine); }

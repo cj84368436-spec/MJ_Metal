@@ -17,7 +17,7 @@ import {
   validateFive,
 } from "./domain";
 import { liveIap, restoreIap, startIap } from "./iap";
-import { createRoom, myRooms } from "./store";
+import { createRoom, myRooms, refreshDeliveries } from "./store";
 import { buzz, initialPath, installBridge, leave, native } from "./bridge";
 import { asset, browserPath, currentRoute } from "./paths";
 import { available, Home, Cover } from "./Home";
@@ -76,7 +76,36 @@ function Demo({ pack, start }: { pack: Pack; start: () => void }) {
   );
 }
 function Library({ go }: { go: (u: string) => void }) {
-  const rooms = myRooms();
+  const [rooms, setRooms] = useState(myRooms);
+  useEffect(() => {
+    let active = true;
+    let timer = 0;
+    let reading = false;
+    async function read() {
+      clearTimeout(timer);
+      if (document.hidden || reading) return;
+      reading = true;
+      try {
+        await refreshDeliveries();
+      } catch { /* Offline: keep the latest confirmed badges. */ }
+      finally {
+        reading = false;
+        if (active) {
+          setRooms(myRooms());
+          timer = window.setTimeout(read, 6000);
+        }
+      }
+    }
+    void read();
+    document.addEventListener("visibilitychange", read);
+    window.addEventListener("storage", read);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", read);
+      window.removeEventListener("storage", read);
+    };
+  }, []);
   const [restoring, setRestoring] = useState(false);
   const [message, setMessage] = useState("");
   async function restore() {
@@ -102,7 +131,7 @@ function Library({ go }: { go: (u: string) => void }) {
           {message && <p role="status">{message}</p>}
         </>
       )}
-      <h2 className="library-period">최근 7일 · 보낸 카드</h2>
+      <h2 className="library-period">최근 7일 · 내 카드</h2>
       {rooms.length ? (
         rooms.map((r) => (
           <button
@@ -125,7 +154,7 @@ function Library({ go }: { go: (u: string) => void }) {
               </small>
             </span>
             <em className={r.done ? "ready" : ""}>
-              {r.done ? "결과 보기 ›" : "기다리는 중"}
+              {r.delivery}
             </em>
           </button>
         ))

@@ -8,6 +8,7 @@ import {
   selectFive,
   Product,
   AdState,
+  deliveryStatus,
 } from "./domain";
 
 const prefix = "secret-five.v1.";
@@ -69,6 +70,9 @@ type Room = {
   created: number;
   hostAnswers: Answer[];
   guestAnswers?: Answer[];
+  sharedOnce?: boolean;
+  guestSeenAt?: number;
+  guestAnsweredAt?: number;
   /** 결과 잠금 해제(이 방에서 한 번 결제). 무료 팩은 만들 때부터 true. */
   unlocked?: boolean;
   /** 보상형 광고로 카드 한 장을 더 연 방. 한 방에 한 번만 쓸 수 있다. */
@@ -129,6 +133,10 @@ function access(id: string, guest: string | null) {
 }
 export function viewRoom(id: string, guest: string | null) {
   const room = access(id, guest);
+  if (guest && !room.guestSeenAt) {
+    room.guestSeenAt = Date.now();
+    write("room." + id, room);
+  }
   const pack = packs.find((p) => p.id === room.packId)!;
   const qs = room.ids.map((id) => pack.questions.find((q) => q.id === id)!);
   const unlocked = !!room.unlocked;
@@ -142,10 +150,11 @@ export function viewRoom(id: string, guest: string | null) {
       ? "none"
       : adBonus
         ? "used"
-        : "available";
+        : result.locked > 1 ? "available" : "none";
   return {
     pack,
     nick: room.nick,
+    delivery: deliveryStatus(!!room.guestAnswers, !!room.guestSeenAt, !!room.sharedOnce),
     created: room.created,
     guestToken: room.guest,
     unlocked,
@@ -168,7 +177,7 @@ export async function submitGuest(
     const room = access(id, guest);
     if (room.guestAnswers) return;
     if (!complete(answers)) throw new Error("카드 다섯 장에 모두 답해주세요.");
-    write("room." + id, { ...room, guestAnswers: answers });
+    write("room." + id, { ...room, guestAnswers: answers, guestSeenAt: room.guestSeenAt ?? Date.now(), guestAnsweredAt: Date.now() });
   });
 }
 export function redeal(id: string, guest: string | null) {
@@ -200,7 +209,7 @@ export async function unlock(
     )
       return;
     const { result, pack } = viewRoom(id, guest);
-    if (!result?.locked) throw new Error("더 열 수 있는 카드가 없어요.");
+    if (!result || (product === "room" && !result.locked)) throw new Error("더 열 수 있는 카드가 없어요.");
     if (product === "pack") {
       const key = passKey(seatActor(room, guest));
       if (!read<string | null>(key, null)) write(key, "all");
@@ -219,8 +228,14 @@ export async function claimAd(id: string, guest: string | null) {
     if (room.adBonus) return;
     const result = viewRoom(id, guest).result;
     if (!result) throw new Error("결과가 열리면 광고로 카드를 더 열 수 있어요.");
-    if (result.locked === 0) throw new Error("더 열 수 있는 카드가 없어요.");
+    if (result.locked <= 1) throw new Error("더 열 수 있는 카드가 없어요.");
     write("room." + id, { ...room, adBonus: true });
+  });
+}
+export async function recordShare(id: string) {
+  await editRoom(() => {
+    const room = access(id, null);
+    if (!room.sharedOnce) write("room." + id, { ...room, sharedOnce: true });
   });
 }
 export async function setNickname(id: string, text: string) {
@@ -248,6 +263,7 @@ export function myRooms() {
             id,
             pack: packs.find((p) => p.id === room.packId)!,
             done: !!room.guestAnswers,
+            delivery: deliveryStatus(!!room.guestAnswers, !!room.guestSeenAt, !!room.sharedOnce),
             created: room.created,
           },
         ];

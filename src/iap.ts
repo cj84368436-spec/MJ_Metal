@@ -35,8 +35,8 @@ function publish(update: Partial<State>) {
   state = { ...state, ...update };
   listeners.forEach(listener => listener());
 }
-export function roomSku(pack: Pack): string {
-  return (pack.id === "pack4" ? skus.premium : skus.standard) ?? "";
+export function roomSku(_pack: Pack): string {
+  return skus.standard ?? "";
 }
 export const passSku = skus.pass ?? "";
 

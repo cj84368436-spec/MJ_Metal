@@ -9,6 +9,8 @@ import {
 import { Answer, Pack, Product, Referral, packAfter, selectFive } from "./domain";
 import {
   setNickname,
+  recordShare,
+  reserveShareReward,
   submitGuest,
   unlockRoom,
   shared,
@@ -16,7 +18,7 @@ import {
   claimAdBonus,
   recent,
 } from "./store";
-import { buzz, shareText, inviteURL } from "./bridge";
+import { buzz, shareText, inviteURL, shareMissionAvailable, rewardCompletedShare } from "./bridge";
 import { CardStack } from "./CardStack";
 import { useRoom } from "./useRoom";
 import { asset } from "./paths";
@@ -35,7 +37,9 @@ type Props = {
 export function Room({ id, guest, step, go, replay, toast }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState(false);
+  const [sending, setSending] = useState(false);
+  const shareLock = useRef(false);
+  const [sharedHere, setSharedHere] = useState(false);
   const [fallback, setFallback] = useState(false);
   const shareDetails = useRef<HTMLDetailsElement>(null);
   const linkInput = useRef<HTMLInputElement>(null);
@@ -44,7 +48,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
     if (shareDetails.current) shareDetails.current.open = true;
     linkInput.current?.focus();
   }
-  const [nick, setNick] = useState("");
+  const [nick, setNick] = useState<string | null>(null);
   const [replayBusy, setReplayBusy] = useState(false);
   const [purchase, setPurchase] = useState<Product | null>(null);
   const key = "guest-draft." + id + "." + guest;
@@ -112,9 +116,9 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
   const invite = base + "?j=" + encodeURIComponent(data?.guestToken ?? "");
   const [link, setLink] = useState("");
   useEffect(() => {
-    if (!data || guest) return;
+    if (!data) return;
     let alive = true;
-    void inviteURL(invite, shared)
+    void inviteURL(guest ? base : invite, shared)
       .then((url) => {
         if (alive) setLink(url);
       })
@@ -124,7 +128,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
     return () => {
       alive = false;
     };
-  }, [invite, guest, !!data]);
+  }, [base, invite, guest, !!data]);
   if (problem)
     return (
       <section className="flow panel">
@@ -158,6 +162,55 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
   // 10대용 빌드에서는 마지막 팩을 권하지 않는다.
   const nextPack = nextUp && available.includes(nextUp) ? nextUp : undefined;
   const href = link;
+  const nickname = (nick ?? data.nick).trim();
+  const sharedOnce = sharedHere || data.delivery !== "아직 안 보냄";
+  function afterShare(copy: boolean) {
+    setSharedHere(true);
+    toast(copy ? "초대 링크를 복사했어요" : "카드를 공유했어요");
+    // Billing and promotion availability never delay sharing.
+    void recordShare(id).then(() => {
+      refresh();
+      if (shared) return rewardCompletedShare(key => reserveShareReward(id, key));
+    }).then(message => { if (message) toast(message); }).catch(() => {
+      toast("링크는 준비됐어요. 전송 상태는 연결 후 확인해주세요.");
+    });
+  }
+  async function sendInvitation(copy: boolean) {
+    if (!href || guest || shareLock.current || !data) return;
+    shareLock.current = true;
+    setSending(true);
+    setError("");
+    try {
+      if (nickname !== data.nick) await setNickname(id, nickname);
+      if (copy) await navigator.clipboard.writeText(href);
+      else if (!(await shareText((nickname ? nickname + "님이" : "누군가") + " 질문 카드 다섯 장을 보냈어요.\n" + href))) {
+        revealLink();
+        return;
+      }
+      afterShare(copy);
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") {
+        setError((e as {code?: string})?.code === "INVALID_NICK" || String(e).includes("닉네임")
+          ? "닉네임은 글자나 숫자 2~6자로 적어주세요." : "공유할 수 없어요. 초대 링크를 이용해주세요.");
+        revealLink();
+      }
+    } finally {
+      shareLock.current = false;
+      setSending(false);
+    }
+  }
+  async function notifyHost() {
+    try {
+      const message = "다섯 장에 답했어요. 함께 고른 카드를 확인해요.\n" + href;
+      if (!href) { toast("결과 링크를 준비하고 있어요"); return; }
+      if (!(await shareText(message))) {
+        await navigator.clipboard.writeText(message);
+        toast("보낸 사람에게 전할 결과 링크를 복사했어요");
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") toast("결과 링크를 공유하지 못했어요");
+    }
+  }
   const here = guest ? invite : base;
   const next = (s: string) => here + (guest ? "&" : "?") + "step=" + s;
   const change = (values: Answer[]) => {
@@ -176,7 +229,6 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
       </button>
       {switchOpen && (
         <>
-          <small>같은 브라우저에서 두 역할을 번갈아 체험해요.</small>
           <button className="ghost" onClick={() => go(guest ? base : invite)}>
             {guest ? "보낸 사람으로 보기" : "받는 사람으로 보기"}{" "}
             <ArrowRight size={16} />
@@ -194,7 +246,9 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
           unlocked={data.unlocked}
           guest={!!guest}
           ad={data.ad}
-          onUnlock={() => setPurchase("room")}
+          toast={toast}
+          onNotifyHost={guest ? notifyHost : undefined}
+          onUnlock={() => setPurchase("pack")}
           onPass={() => setPurchase("pack")}
           onNext={
             nextPack
@@ -234,7 +288,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
           }}
           home={() => go("/")}
         />
-        {purchase && data.result.locked > 0 && (
+        {purchase && (
           <Purchase
             pack={pack}
             initial={purchase}
@@ -258,7 +312,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
               setPurchase(null);
               toast(
                 product === "pack"
-                  ? "패스로 이 방의 결과를 열었어요"
+                  ? "전 팩 패스를 적용했어요"
                   : "이번 방의 결과를 열었어요",
               );
             }}
@@ -308,18 +362,11 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
               </h2>
               <p>다섯 장에 답하면 둘 다 좋다고 한 카드만 열려요.</p>
               <blockquote>{data.questions[2]?.question}</blockquote>
-              <small>
-                네가 뭘 골랐는지 상대는 알 수 없어요. 서로 다른 카드는 아무것도
-                알려주지 않아요.
-              </small>
             </div>
             <button className="cta" onClick={() => go(next("answer"))}>
               나도 답할래
               <ArrowRight size={18} />
             </button>
-            <small className="center-note">
-              이 링크를 가진 사람만 참여할 수 있어요.
-            </small>
           </section>
         )
       ) : (
@@ -333,23 +380,16 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
           <h2 className="room-ready">
             <span className="highlighter">카드 5장이 준비됐어요!</span>
           </h2>
+          <label className="sender-nick">보내는 이름 <span>(선택)</span>
+            <input value={nick ?? data.nick} maxLength={6} autoComplete="nickname" placeholder="누군가"
+              onChange={event => setNick(event.target.value)} />
+          </label>
+          {shared && shareMissionAvailable() && <span className="mission-badge">하루 한 번 · 카드 보내고 5원 받기</span>}
           <div className="room-share-actions">
             <button
               className="choice-row room-share-action"
-              disabled={!href}
-              onClick={async () => {
-                try {
-                  if (
-                    await shareText(
-                      "질문 카드가 왔어요. 둘 다 좋으면 열려요.\n" + href,
-                    )
-                  )
-                    toast("공유 시트를 열었어요");
-                  else revealLink();
-                } catch (e) {
-                  if ((e as Error).name !== "AbortError") revealLink();
-                }
-              }}
+              disabled={!href || sending}
+              onClick={() => void sendInvitation(false)}
             >
               <img src={asset("sketch/talk.png")} alt="" />
               카톡으로 보내기
@@ -357,87 +397,44 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
             </button>
             <button
               className="choice-row room-share-action"
-              disabled={!href}
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(href);
-                  toast("링크를 복사했어요");
-                } catch {
-                  revealLink();
-                }
-              }}
+              disabled={!href || sending}
+              onClick={() => void sendInvitation(true)}
             >
               <LinkIcon className="room-link-icon" aria-hidden="true" />
               링크 복사
               <ChevronRight className="row-chevron" aria-hidden="true" />
             </button>
           </div>
-          <div className="room-wait">
-            <h3>
-              <Clock3 aria-hidden="true" />
-              상대 답변을 기다리는 중이에요
-            </h3>
-            <p>상대가 답변하면 결과를 바로 확인할 수 있어요.</p>
+          <div className="room-wait" role="status">
+            {sharedOnce && <span className="delivery-badge">{data.delivery === "열람함" ? "열람함" : "보냄"}</span>}
+            <h3><Clock3 aria-hidden="true" />{sharedOnce ? "상대 답변을 기다리는 중이에요" : "아직 보내지 않았어요"}</h3>
           </div>
+          <p className="link-expiry">이 링크는 7일간 유효해요 · 다른 사람에게 보내지 마세요</p>
+          <details className="room-share-details sent-preview">
+            <summary>내가 보낸 5장</summary>
+            <ol>{data.questions.map(q => <li key={q.id}>{q.question}</li>)}</ol>
+          </details>
           <details className="room-share-details" ref={shareDetails}>
-            <summary>초대 링크 및 설정</summary>
-            <p>
-              {pack.title} · 5장 · {id}
-            </p>
-            <p>링크를 보내면 시작돼요. 보내기 전까지는 아무도 못 봐요.</p>
+            <summary>초대 링크 보기</summary>
             <label className="link-input">
               {shared ? "초대 링크" : "모의 초대 링크"}
               <input
                 ref={linkInput}
                 value={href}
                 readOnly
+                onCopy={event => {
+                  if (!href || !event.nativeEvent.isTrusted || !event.clipboardData) return;
+                  event.clipboardData.setData("text/plain", href);
+                  event.preventDefault();
+                  afterShare(true);
+                }}
                 onFocus={(e) => e.target.select()}
               />
             </label>
             {fallback && (
               <small role="status">위 링크를 선택해 직접 복사해주세요.</small>
             )}
-            <button
-              className="text-btn"
-              onClick={() => {
-                setNick(data.nick);
-                setEdit(!edit);
-              }}
-            >
-              {data.nick ? "닉네임 · " + data.nick : "닉네임 추가 (선택)"}
-            </button>
-            {edit && (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  try {
-                    await setNickname(id, nick);
-                    setEdit(false);
-                    setError("");
-                    refresh();
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                }}
-              >
-                <input
-                  aria-label="닉네임"
-                  maxLength={6}
-                  value={nick}
-                  onChange={(e) => setNick(e.target.value)}
-                  placeholder="닉네임 2~6자"
-                />
-                <button className="text-btn">저장</button>
-              </form>
-            )}
-            <button className="text-btn" onClick={() => go("/library")}>
-              나중에 보내기
-            </button>
-            <small>
-              {data.unlocked
-                ? "이 방은 둘 다 좋다고 한 카드가 전부 열려요."
-                : "보내기는 무료예요. 결과는 마음이 통한 두 장까지 무료로 열려요."}
-            </small>
+            <button className="text-btn" onClick={() => go("/library")}>내 카드함</button>
             {switcher}
           </details>
         </section>

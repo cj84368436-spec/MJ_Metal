@@ -53,11 +53,11 @@ beforeAll(async () => {
 }, 30000);
 afterAll(() => db.close());
 
-it("팩4 결제는 premium SKU와 1,496원으로 기록하고 방을 두 좌석 모두 연다", async () => {
+it("팩4 결제는 standard SKU와 1,100원으로 기록하고 방을 두 좌석 모두 연다", async () => {
   const intent = await rpc("prepare", { id: "iaproom1", token, product: "room", skus, prices });
-  expect(intent.sku).toBe("prem");
+  expect(intent.sku).toBe("std");
   const receipt = {
-    orderId: "order-room-1", sku: "prem", product: "room",
+    orderId: "order-room-1", sku: "std", product: "room",
     status: "PAYMENT_COMPLETED", paidAt: new Date().toISOString(),
   };
   expect(await rpc("grant", { intentId: intent.intentId, ...receipt })).toEqual({ ok: true });
@@ -66,18 +66,18 @@ it("팩4 결제는 premium SKU와 1,496원으로 기록하고 방을 두 좌석 
   expect(state.opened).toHaveLength(5);
   expect(await rows(
     "select pack, room_krw, pack_krw from secret_five_private.daily_metrics where pack='pack4'",
-  )).toEqual([{ pack: "pack4", room_krw: 1496, pack_krw: 0 }]);
+  )).toEqual([{ pack: "pack4", room_krw: 1100, pack_krw: 0 }]);
 });
 
 it("같은 주문을 다시 지급해도 집계가 두 번 늘지 않는다", async () => {
   const receipt = {
-    orderId: "order-room-1", sku: "prem", product: "room",
+    orderId: "order-room-1", sku: "std", product: "room",
     status: "PAYMENT_COMPLETED", paidAt: new Date().toISOString(),
   };
   expect(await rpc("grant", receipt)).toEqual({ ok: true });
   expect(await rows(
     "select sum(room_krw) as room_krw from secret_five_private.daily_metrics",
-  )).toEqual([{ room_krw: "1496" }]);
+  )).toEqual([{ room_krw: "1100" }]);
 });
 
 it("패스는 pass SKU로 주문하고, 이력 동기화로 지급한 뒤 방에 적용하고 환불로 회수한다", async () => {
@@ -105,12 +105,12 @@ it("패스는 pass SKU로 주문하고, 이력 동기화로 지급한 뒤 방에
 
 it("단건 결제를 환불하면 그 방만 다시 잠긴다", async () => {
   const receipt = {
-    orderId: "order-room-1", sku: "prem", product: "room",
+    orderId: "order-room-1", sku: "std", product: "room",
     status: "PAYMENT_COMPLETED", paidAt: new Date().toISOString(),
   };
   expect(await rpc("sync", { ...receipt, status: "REFUNDED" })).toEqual({ ok: true });
   const state = await game("state", { id: "iaproom1", token });
   expect(state.unlocked).toBe(false);
-  expect(state.opened).toHaveLength(2);
+  expect(state.opened).toHaveLength(1);
   expect(await rpc("grant", receipt)).toEqual({ error: "REFUNDED" });
 });

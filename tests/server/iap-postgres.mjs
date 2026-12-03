@@ -77,10 +77,10 @@ test('concurrent preparations and recoveries consume exactly one bound order', a
   assert.equal((await state('iaproom2')).unlocked, false);
   await rpc('sync', { ...paid, status: 'REFUNDED' });
   await assert.rejects(rpc('grant', paid), /REFUNDED/);
-  assert.equal((await state(id)).opened.length, 2);
+  assert.equal((await state(id)).opened.length, 1);
 });
 
-test('HTTP checkout grants a premium room and verifies a restored pass before applying it', async () => {
+test('HTTP checkout charges the standard SKU for pack4 and verifies a restored pass before applying it', async () => {
   const { createIapServer } = await import('../../supabase/iap/server.mjs');
   const receipts = new Map();
   const owner = 'another-buyer';
@@ -101,15 +101,15 @@ test('HTTP checkout grants a premium room and verifies a restored pass before ap
     const id='iaproom3';
     await room(id,'pack4');
     const [,first]=await send('prepare',{id,token,product:'room'});
-    assert.equal(first.sku,'prem');
+    assert.equal(first.sku,'std');
     assert.equal((await send('cancel',{intentId:first.intentId}))[0],200);
     const [,second]=await send('prepare',{id,token,product:'room'});
     assert.notEqual(second.intentId,first.intentId);
-    receipts.set('premium-order',{sku:'prem',status:'PAYMENT_COMPLETED',statusDeterminedAt:new Date().toISOString()});
+    receipts.set('premium-order',{sku:'std',status:'PAYMENT_COMPLETED',statusDeterminedAt:new Date().toISOString()});
     assert.ok((await send('grant',{intentId:first.intentId,orderId:'premium-order'}))[0] >= 400);
     assert.deepEqual(await send('grant',{intentId:second.intentId,orderId:'premium-order'}),[200,{ok:true}]);
     assert.equal((await state(id)).unlocked,true);
-    assert.equal(await sql("select sum(room_krw) from secret_five_private.daily_metrics where pack='pack4'"),'1496');
+    assert.equal(await sql("select sum(room_krw) from secret_five_private.daily_metrics where pack='pack4'"),'1100');
     receipts.set('held-pass',{sku:'pass',status:'PURCHASED'});
     await send('sync',{orderId:'held-pass'});
     assert.deepEqual(await send('entitlement'),[200,{hasPass:true}]);
@@ -125,7 +125,7 @@ test('HTTP checkout grants a premium room and verifies a restored pass before ap
   }
 });
 
-test('expired preparations release their buyer and an ad can remove the last payable card', async () => {
+test('expired preparations release their buyer and an ad leaves a payable card', async () => {
   await room('iaproom5');
   const purchaser = 'c'.repeat(64);
   const old = await prepare('iaproom5', {buyer:purchaser});
@@ -135,5 +135,43 @@ test('expired preparations release their buyer and an ad can remove the last pay
   const id='iaproom7';
   await room(id,'pack2',['yes','yes','yes','maybe','no']);
   await sql("select public.secret_five_ad('ad_reward'," + literal({id,token}) + ')','anon');
-  await assert.rejects(prepare(id),/NO_LOCKED_MATCHES/);
+  assert.equal((await prepare(id,{buyer:'f'.repeat(64)})).sku,'std');
+});
+
+test('delivery timestamps reflect the guest seat and daily share reservations cannot double pay', async () => {
+  const id = 'v2sent01';
+  const ids = [1,2,3,4,5].map(i => 'p1-0' + i);
+  const create = { id, pack:'pack1', host:token, guest, ids, answers:Array(5).fill('yes') };
+  await game('create', create);
+  const reserve = (roomId, seat) => sql("select public.reserve_secret_five_share('reserve_share',"
+    + literal({id:roomId,token:seat,userKey:'user-a'}) + ')','anon').then(JSON.parse);
+  const library = seat => sql("select public.secret_five_deliveries('deliveries',"
+    + literal({seats:[{id,token:seat}]}) + ')','anon').then(JSON.parse);
+  const fresh = await state(id);
+  assert.equal(fresh.shared_at,null);
+  assert.equal(fresh.guest_seen_at,null);
+  await assert.rejects(reserve(id,token), /INVALID_LINK/);
+  await assert.rejects(game('shared',{id,token:guest}), /WRONG_SEAT/);
+  await game('shared',{id,token});
+  assert.ok((await state(id)).shared_at);
+  assert.equal((await state(id)).guest_seen_at,null);
+  const opened = await game('state',{id,token:guest});
+  assert.ok(opened.guest_seen_at);
+  assert.equal((await game('state',{id,token:guest})).guest_seen_at,opened.guest_seen_at);
+  assert.deepEqual(await library(guest),[]);
+  assert.equal((await library(token))[0].answered,false);
+  await game('answer',{id,token:guest,answers:Array(5).fill('no')});
+  const [done] = await library(token);
+  assert.ok(done.guest_answered_at);
+  assert.equal(done.answered,true);
+  assert.equal(done.guest_seen_at,opened.guest_seen_at);
+  await assert.rejects(reserve(id,guest),/INVALID_LINK/);
+  const secondId = 'v2sent02';
+  await game('create',{...create,id:secondId});
+  await game('shared',{id:secondId,token});
+  const claims = await Promise.all([reserve(id,token),reserve(secondId,token)]);
+  assert.equal(claims.filter(x => x.reserved).length,1);
+  assert.equal((await reserve(id,token)).reserved,false);
+  const passIntent = await prepare(id,{product:'pack',buyer:'9'.repeat(64)});
+  assert.equal(passIntent.sku,'pass');
 });

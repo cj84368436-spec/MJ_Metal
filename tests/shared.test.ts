@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach, afterAll, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { adBonusCards, previewCards } from "../src/domain";
+// This suite pins the 001–005 upgrade path. The v2 suite exercises the current schema.
+const previewCards = 2;
 
 const db = new PGlite();
 beforeAll(async () => {
@@ -160,10 +161,10 @@ beforeEach(async () => {
   await admin("update secret_five_private.settings set test_purchases=false");
 });
 
-it("서버의 무료 미리보기와 광고 카드 수가 앱 설정과 같다", async () => {
+it("005 방은 무료 두 장과 광고 한 장을 보존한다", async () => {
   // 앱(domain.ts)은 두 장 무료 + 광고 한 장으로 화면을 그린다. 서버도 같아야 한다.
   expect(previewCards).toBe(2);
-  expect(adBonusCards).toBe(1);
+
   const r = room("sync0001");
   await complete(r);
   const matched = r.ids.filter((_, i) => r.answers[i] === "yes");

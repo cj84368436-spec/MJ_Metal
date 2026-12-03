@@ -1031,3 +1031,6 @@ dialog h1 + p {
     scroll-behavior: auto !important;
   }
 }
+
+.pack-sample { margin: .6rem 0; padding: .7rem 1rem; border-left: 3px solid var(--wine); text-align: left; font: 1.1rem var(--hand); background: #fff6e9; }
+.pack-sample span { display: block; color: var(--wine); font-size: .95rem; }

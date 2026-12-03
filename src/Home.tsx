@@ -13,13 +13,6 @@ export const available = packs.filter(
 );
 
 const themeArt = ["heart", "theme-chat", "theme-sparks", "theme-heart"];
-const captions = [
-  "지금 우리 썸일까?",
-  "내 마음이 궁금해?",
-  "혹시 나만 신경 쓰여?",
-  "이 감정 들키고 싶어?",
-];
-
 export function Home({
   selected,
   onSelect,
@@ -33,13 +26,11 @@ export function Home({
   return (
     <section className="theme-screen">
       <h1 className="screen-title">
-        <span className="title-rays">카드 테마 선택</span>
+        <span className="title-rays">질문 팩 선택</span>
       </h1>
-      <div className="pack-list" role="radiogroup" aria-label="카드 테마">
+      <div className="pack-list" role="radiogroup" aria-label="질문 팩">
         {available.map((p, i) => {
           const checked = p.id === selected.id;
-          // 패스를 가진 기기는 네 팩 결과가 모두 열리고, 아니면 어느 팩이든 두 장까지 무료다.
-          const tag = pass ? "패스 보유" : "2장 무료";
           return (
             <button
               key={p.id}
@@ -56,11 +47,11 @@ export function Home({
               <span className="pack-name">
                 <b>
                   {p.title}
-                  {i === 0 ? "?" : i === 2 ? "…" : ""}
+                  {i === 2 ? "…" : ""}
                 </b>
-                <small>{captions[i]}</small>
+
               </span>
-              {tag && <span className="pack-tag">{tag}</span>}
+
               <span className="radio-dot" aria-hidden="true">
                 {checked && <Check size={15} strokeWidth={3} />}
               </span>
@@ -69,6 +60,7 @@ export function Home({
         })}
       </div>
       <div className="theme-bottom">
+        <blockquote className="pack-sample" aria-live="polite"><span>질문 미리보기</span>{selected.questions[0].question}</blockquote>
         <p className="theme-note">
           <img src={asset("sketch/crown.png")} alt="" />
           {pass ? (
@@ -82,7 +74,7 @@ export function Home({
           )}
         </p>
         <button className="cta" onClick={start}>
-          이 테마로 시작하기 <ArrowRight size={21} />
+          이 팩으로 시작하기 <ArrowRight size={21} />
         </button>
       </div>
     </section>
@@ -100,7 +92,7 @@ export function Cover({ start }: { start: () => void }) {
       />
       <button
         className="cover-start"
-        aria-label="시작하기 — 카드 테마 선택"
+        aria-label="시작하기 — 질문 팩 선택"
         onClick={start}
       />
     </section>
