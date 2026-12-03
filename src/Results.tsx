@@ -66,11 +66,16 @@ async function exportImage(result: Result) {
   c.font = "600 40px sans-serif";
   c.fillText("우리 썸인가", 100, 150);
   c.fillStyle = "#B4493A";
-  c.font = "600 108px sans-serif";
-  c.fillText(result.matched + " / 5", 96, 320);
-  c.fillStyle = "#1B1917";
-  c.font = "500 42px sans-serif";
-  c.fillText("5장 중 " + result.matched + "장이 통했어요", 98, 404);
+  if (result.matched === 0) {
+    c.font = "60px Jua, sans-serif";
+    c.fillText(resultTitle(0), 98, 350, 884);
+  } else {
+    c.font = "600 108px sans-serif";
+    c.fillText(result.matched + " / 5", 96, 320);
+    c.fillStyle = "#1B1917";
+    c.font = "500 42px sans-serif";
+    c.fillText(resultTitle(result.matched), 98, 404);
+  }
   c.fillStyle = "#B4493A";
   c.font = "500 34px sans-serif";
   c.fillText("우리 썸인가 · 함께 고른 카드만 담았어요", 98, 1220);
@@ -235,22 +240,6 @@ export function Results({
         </div>
       </div>
 
-      {!demo && pack.id !== "pack4" && (
-        <button
-          className="cta room-save"
-          onClick={async () => {
-            try {
-              toast?.(await exportImage(result));
-            } catch (e) {
-              if ((e as Error).name !== "AbortError")
-                toast?.("이미지를 저장할 수 없어요. 다시 시도해주세요.");
-            }
-          }}
-        >
-          <Download size={21} />
-          결과 이미지 저장
-        </button>
-      )}
       {result.opened.map((q) => (
         <article
           className="paper-sheet room-open-card"
@@ -272,6 +261,22 @@ export function Results({
         </article>
       ))}
 
+      {!demo && pack.id !== "pack4" && (
+        <button
+          className="cta room-save"
+          onClick={async () => {
+            try {
+              toast?.(await exportImage(result));
+            } catch (e) {
+              if ((e as Error).name !== "AbortError")
+                toast?.("이미지를 저장할 수 없어요. 다시 시도해주세요.");
+            }
+          }}
+        >
+          <Download size={21} />
+          결과 이미지 저장
+        </button>
+      )}
       {result.locked > 0 && (
         <section className="paper-sheet room-paywall">
           <LockKeyhole className="room-lock" aria-hidden="true" />
@@ -289,7 +294,7 @@ export function Results({
                 <>
                   <p>이번 방 {spend} · 전 팩 {passLabel}</p>
                   <button className="cta" disabled={(!canBuyRoom && !canBuyPass) || watching} onClick={onUnlock}>
-                    잠긴 카드 열기
+                    결과 열기
                   </button>
                 </>
               )}
@@ -324,7 +329,7 @@ export function Results({
         </section>
       )}
 
-      {!demo && onNext && (
+      {!demo && result.matched > 0 && onNext && (
         <section className="room-next">
           <h2>{nextTitle ? "다음 팩 · " + nextTitle : "다음 단계 팩"}</h2>
 

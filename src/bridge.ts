@@ -1,16 +1,15 @@
 import { appRoute, browserPath, invitationFromLaunch } from "./paths";
 import {
   closeView,
-  grantPromotionReward,
+  Promotion,
   User,
   generateHapticFeedback,
   getSafeAreaInsets,
   getSchemeUri,
-  getTossShareLink,
+  Share,
   graniteEvent,
   loadFullScreenAd,
   SafeArea,
-  share,
   showFullScreenAd,
 } from "@apps-in-toss/web-framework";
 export const native = "ReactNativeWebView" in window;
@@ -66,7 +65,7 @@ export function leave() {
   if (native) void closeView().catch(() => {});
 }
 export async function shareText(message: string) {
-  if (native) await share({ message });
+  if (native) await Share.sendMessage({ message });
   else if (navigator.share) await navigator.share({ text: message });
   else return false;
   return true;
@@ -192,7 +191,8 @@ export async function inviteURL(route: string, shared: boolean) {
   if (native && shared) {
     const scheme = "intoss://secret-five" + route;
     try {
-      return await getTossShareLink(scheme);
+      const image = document.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content;
+      return await Share.createLink({ path: scheme, ogImageUrl: image });
     } catch {
       return scheme;
     }
@@ -203,7 +203,7 @@ export async function inviteURL(route: string, shared: boolean) {
 const promotionCode = import.meta.env.VITE_TOSS_PROMOTION_CODE?.trim();
 export function shareMissionAvailable() {
   try {
-    return !!promotionCode && native && grantPromotionReward.isSupported() && User.getAnonymousKey.isSupported();
+    return !!promotionCode && native && Promotion.grantReward.isSupported() && User.getAnonymousKey.isSupported();
   } catch {
     return false;
   }
@@ -217,13 +217,19 @@ export async function rewardCompletedShare(reserve: (key: string) => Promise<boo
     const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
     const cache = "secret-five.share-mission." + user.hash;
     if (localStorage.getItem(cache) === day || !(await reserve(user.hash))) return;
-    // Persist before calling the SDK. A timeout can follow a successful payout.
+    let reward;
+    try {
+      reward = await Promotion.grantReward({ promotionCode: promotionCode!, amount: 5 });
+    } catch (error) {
+      // A lost acknowledgement can follow a successful payout. The SDK reports
+      // provider rejections with a specific code and ambiguous failures as UNKNOWN_ERROR.
+      const code = (error as { code?: string } | null)?.code;
+      if (!code || code === "UNKNOWN_ERROR") localStorage.setItem(cache, day);
+      throw error;
+    }
+    if (!reward?.key) return "오늘의 미션 지급을 확인하지 못했어요";
     localStorage.setItem(cache, day);
-    const reward = await grantPromotionReward({ params: { promotionCode: promotionCode!, amount: 5 } });
-    if (reward === undefined) return;
-    return typeof reward === "object" && "key" in reward && reward.key
-      ? "카드를 보내고 5원을 받았어요"
-      : "오늘의 미션 지급을 확인하지 못했어요";
+    return "카드를 보내고 5원을 받았어요";
   } catch {
     return "미션 지급을 확인하지 못했어요";
   }

@@ -10,7 +10,9 @@ const billing = vi.hoisted(() => ({ liveIap: true, billingConfigured: true, rest
 const offer = vi.hoisted(() => ({ ownsPass: false, canBuyRoom: true, canBuyPass: true,
   roomLabel: "1,100원", passLabel: "1,892원" }));
 vi.mock("../src/iap", () => billing);
-vi.mock("../src/iapUi", () => ({ useIapOffer: () => offer }));
+vi.mock("../src/iapUi", async importOriginal => ({
+  ...await importOriginal<typeof import("../src/iapUi")>(), useIapOffer: () => offer,
+}));
 
 const pack = packs[0];
 let root: ReturnType<typeof createRoot>;
@@ -33,11 +35,18 @@ it.each([0, 1, 2, 3, 4, 5])("renders only the disclosed cards and the pass at %i
   const result = matchCards(pack.questions.slice(0,5),Array(5).fill("yes"),
     Array.from({length:5},(_,i)=>i<hits?"yes":"maybe"), false);
   await act(async () => root.render(<Results pack={pack} result={result} unlocked={false}
-    ad="available" onAdReward={vi.fn()} onPass={vi.fn()} again={vi.fn()} home={vi.fn()} />));
+    ad="available" onNext={vi.fn()} onAdReward={vi.fn()} onPass={vi.fn()} again={vi.fn()} home={vi.fn()} />));
   expect(view.querySelectorAll(".room-open-card")).toHaveLength(Math.min(hits,1));
   expect(view.querySelector(".room-percent")?.textContent).toBe(hits <= 2 ? undefined : hits*20+"%");
   expect(view.querySelectorAll(".secret-back")).toHaveLength(hits <= 2 ? 5-hits : 0);
   expect(view.querySelector(".room-reward") !== null).toBe(hits > 2);
+  expect(!!view.querySelector(".room-next")).toBe(hits > 0);
+  const resultCta = view.querySelector(".room-paywall button.cta");
+  expect(resultCta?.textContent).toBe(hits > 1 ? "결과 열기" : undefined);
+  if (hits > 0) {
+    const card = view.querySelector(".room-open-card")!;
+    expect(card.compareDocumentPosition(view.querySelector(".room-save")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
   expect(view.querySelector(".pass-offer")?.textContent).toContain("1,892원");
 });
 
@@ -46,6 +55,7 @@ it("opens with the pass selected and lets the buyer retry a missing catalogue", 
   billing.restoreIap.mockRejectedValueOnce(new Error("offline"));
   await act(async () => root.render(<Purchase pack={pack} remaining={2} cancel={vi.fn()} confirm={vi.fn()} />));
   expect(view.querySelector<HTMLInputElement>("input:checked")?.value).toBe("pack");
+  expect(view.querySelector("button.cta")?.textContent).toBe("가격 확인 필요");
   const retry = [...view.querySelectorAll("button")].find(b => b.textContent === "가격 다시 불러오기");
   expect(retry?.disabled).toBe(false);
   await act(async () => retry!.click());

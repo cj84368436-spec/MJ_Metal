@@ -9,7 +9,7 @@ import {
 } from "./domain";
 import { PriceRetry } from "./PriceRetry";
 import { billingConfigured, liveIap } from "./iap";
-import { useIapOffer } from "./iapUi";
+import { priceUnavailable, useIapOffer } from "./iapUi";
 import { recent } from "./store";
 import { asset } from "./paths";
 import { buzz, reduced } from "./bridge";
@@ -257,11 +257,11 @@ export function Purchase({
           ? "여는 중…"
           : error
             ? "다시 시도"
-            : passOnly
-              ? ownsPass
-                ? "보유한 패스로 열기"
-                : passLabel + "으로 열기"
-              : roomLabel + "으로 열기"}
+            : ownsPass
+              ? "보유한 패스로 열기"
+              : !canConfirm
+                ? priceUnavailable
+                : (passOnly ? passLabel : roomLabel) + "으로 열기"}
       </button>
       <small className="sheet-note">
         {ownsPass

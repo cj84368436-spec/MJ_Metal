@@ -3,6 +3,8 @@ import { type Pack, passPrice, roomPrice } from "./domain";
 import { billingConfigured, iapSnapshot, passSku, roomSku, subscribeIap } from "./iap";
 import { hasPass } from "./store";
 
+export const priceUnavailable = "가격 확인 필요";
+
 export function useIapOffer(pack: Pack) {
   const state = useSyncExternalStore(subscribeIap, iapSnapshot, iapSnapshot);
   if (!billingConfigured) return {
@@ -13,8 +15,8 @@ export function useIapOffer(pack: Pack) {
   const pass = state.prices[passSku];
   return {
     ownsPass: state.hasPass,
-    roomLabel: room || "가격 확인 필요",
-    passLabel: pass || "가격 확인 필요",
+    roomLabel: room || priceUnavailable,
+    passLabel: pass || priceUnavailable,
     canBuyRoom: state.ready && !!room,
     canBuyPass: state.ready && !!pass,
   };

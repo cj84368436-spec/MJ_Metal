@@ -175,15 +175,18 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
       toast("링크는 준비됐어요. 전송 상태는 연결 후 확인해주세요.");
     });
   }
+  async function saveShareNickname() {
+    if (data && nickname !== data.nick) await setNickname(id, nickname);
+  }
   async function sendInvitation(copy: boolean) {
     if (!href || guest || shareLock.current || !data) return;
     shareLock.current = true;
     setSending(true);
     setError("");
     try {
-      if (nickname !== data.nick) await setNickname(id, nickname);
+      await saveShareNickname();
       if (copy) await navigator.clipboard.writeText(href);
-      else if (!(await shareText((nickname ? nickname + "님이" : "누군가") + " 질문 카드 다섯 장을 보냈어요.\n" + href))) {
+      else if (!(await shareText((nickname ? nickname + "님이" : "누군가") + " 질문 카드 다섯 장을 보냈어요.\n둘 다 좋으면 열려요 · 1분이면 끝나요\n" + href))) {
         revealLink();
         return;
       }
@@ -426,7 +429,10 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
                   if (!href || !event.nativeEvent.isTrusted || !event.clipboardData) return;
                   event.clipboardData.setData("text/plain", href);
                   event.preventDefault();
-                  afterShare(true);
+                  // ClipboardEvent data must be written during the trusted event.
+                  void saveShareNickname().then(() => afterShare(true)).catch(() => {
+                    setError("링크를 복사했지만 이름을 저장하지 못했어요. 이름을 확인하고 다시 복사해주세요.");
+                  });
                 }}
                 onFocus={(e) => e.target.select()}
               />
