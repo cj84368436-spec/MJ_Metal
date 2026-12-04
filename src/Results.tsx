@@ -66,16 +66,11 @@ async function exportImage(result: Result) {
   c.font = "600 40px sans-serif";
   c.fillText("우리 썸인가", 100, 150);
   c.fillStyle = "#B4493A";
-  if (result.matched === 0) {
-    c.font = "60px Jua, sans-serif";
-    c.fillText(resultTitle(0), 98, 350, 884);
-  } else {
-    c.font = "600 108px sans-serif";
-    c.fillText(result.matched + " / 5", 96, 320);
-    c.fillStyle = "#1B1917";
-    c.font = "500 42px sans-serif";
-    c.fillText(resultTitle(result.matched), 98, 404);
-  }
+  c.font = "600 108px sans-serif";
+  c.fillText(result.matched + " / 5", 96, 320);
+  c.fillStyle = "#1B1917";
+  c.font = "500 42px sans-serif";
+  c.fillText(resultTitle(result.matched), 98, 404);
   c.fillStyle = "#B4493A";
   c.font = "500 34px sans-serif";
   c.fillText("우리 썸인가 · 함께 고른 카드만 담았어요", 98, 1220);
@@ -190,13 +185,24 @@ export function Results({
       : "광고를 불러오지 못했어요. 잠시 뒤 다시 시도해주세요."),
   });
   const watching = phase === "watching" || claimPending;
+  if (result.matched === 0) return (
+    <section className="room-sketch room-result">
+      <h1 className="screen-title">결과 보기</h1>
+      <div className="paper-sheet room-result-summary">
+        <h2>{resultTitle(0)}</h2>
+      </div>
+      <button className="cta" disabled={replayBusy} onClick={again}>
+        {guest ? "이번엔 내가 보내기" : "가벼운 질문으로 다시 보내기"} <ArrowRight size={18} />
+      </button>
+    </section>
+  );
   return (
     <section className="room-sketch room-result">
       <h1 className="screen-title">{demo ? "예시 결과 보기" : "결과 보기"}</h1>
       {guest && onNotifyHost && <button className="choice-row notify-host" onClick={onNotifyHost}>
         보낸 사람에게 결과 알려주기 <ArrowRight size={18} />
       </button>}
-      {!guest && !demo && <span className="delivery-badge">답함</span>}
+      {!guest && !demo && <span className="delivery-badge">답했어요</span>}
       <img
         className="room-result-pair"
         src={asset("sketch/couple-duo.webp")}
@@ -261,27 +267,10 @@ export function Results({
         </article>
       ))}
 
-      {!demo && pack.id !== "pack4" && (
-        <button
-          className="cta room-save"
-          onClick={async () => {
-            try {
-              toast?.(await exportImage(result));
-            } catch (e) {
-              if ((e as Error).name !== "AbortError")
-                toast?.("이미지를 저장할 수 없어요. 다시 시도해주세요.");
-            }
-          }}
-        >
-          <Download size={21} />
-          결과 이미지 저장
-        </button>
-      )}
-      {result.locked > 0 && (
+      {!full && result.opened.length > 0 && (
         <section className="paper-sheet room-paywall">
           <LockKeyhole className="room-lock" aria-hidden="true" />
           <h2>나머지 {result.locked}장도 통했어요</h2>
-          <strong className="pay-together">한 명만 결제하면 둘 다 열려요</strong>
           {demo ? (
             <small>예시라서 결제 없이 보여드려요.</small>
           ) : (
@@ -292,10 +281,14 @@ export function Results({
                   </button>
               ) : (
                 <>
-                  <p>이번 방 {spend} · 전 팩 {passLabel}</p>
-                  <button className="cta" disabled={(!canBuyRoom && !canBuyPass) || watching} onClick={onUnlock}>
-                    결과 열기
+                  <strong className="pay-together">한 명만 결제하면 이 방은 둘 다 열려요</strong>
+                  <button className="cta" disabled={!canBuyRoom || watching} onClick={onUnlock}>
+                    이 방의 카드 {result.locked}장 열기 · {spend}
                   </button>
+                  <button className="ghost" disabled={!canBuyPass || watching} onClick={onPass}>
+                    {passName} · {passLabel}
+                  </button>
+                  {billingConfigured && (!canBuyRoom || !canBuyPass) && <PriceRetry />}
                 </>
               )}
               {phase !== "disabled" && (
@@ -329,6 +322,22 @@ export function Results({
         </section>
       )}
 
+      {!demo && pack.id !== "pack4" && (
+        <button
+          className="cta room-save"
+          onClick={async () => {
+            try {
+              toast?.(await exportImage(result));
+            } catch (e) {
+              if ((e as Error).name !== "AbortError")
+                toast?.("이미지를 저장할 수 없어요. 다시 시도해주세요.");
+            }
+          }}
+        >
+          <Download size={21} />
+          결과 이미지 저장
+        </button>
+      )}
       {!demo && result.matched > 0 && onNext && (
         <section className="room-next">
           <h2>{nextTitle ? "다음 팩 · " + nextTitle : "다음 단계 팩"}</h2>
@@ -344,15 +353,6 @@ export function Results({
         </section>
       )}
 
-      {result.matched > 0 && (
-        <section className="paper-sheet pass-offer">
-          <h2>{passName}</h2>
-          <p>질문 팩 4개 · {passLabel}</p>
-          {ownsPass ? <strong>보유 중</strong> : !demo && onPass &&
-            <button className="cta" disabled={!canBuyPass || watching} onClick={onPass}>패스로 열기</button>}
-          {!demo && billingConfigured && (!canBuyPass || (!full && !canBuyRoom)) && <PriceRetry />}
-        </section>
-      )}
       <div className="actions">
         {demo ? (
           <button className="cta" onClick={again}>

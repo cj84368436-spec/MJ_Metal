@@ -137,12 +137,16 @@ export function matchCards(
 }
 
 export function resultTitle(matched: number) {
-  return matched === 0 ? "다섯 장 모두 비밀로 남았어요" : `5장 중 ${matched}장이 통했어요!`;
+  return matched === 0 ? "이번 다섯 장에서 함께 열린 카드가 없어요" : `5장 중 ${matched}장이 통했어요!`;
 }
 
-export type Delivery = "아직 안 보냄" | "보냄" | "열람함" | "답함";
-export function deliveryStatus(answered: boolean, seen: boolean, sent: boolean): Delivery {
-  if (answered) return "답함";
-  if (seen) return "열람함";
-  return sent ? "보냄" : "아직 안 보냄";
+export type InviteAction = "copy" | "share";
+export type Delivery = "아직 보내지 않았어요" | "링크 준비됨" | "링크 복사함" | "공유 요청함" | "상대가 열었어요" | "답했어요";
+export function deliveryStatus(answered: boolean, seen: boolean, prepared: boolean, action?: InviteAction): Delivery {
+  if (answered) return "답했어요";
+  if (seen) return "상대가 열었어요";
+  if (action === "share") return "공유 요청함";
+  if (action === "copy") return "링크 복사함";
+  // 이전 버전의 shared_at은 복사와 공유 요청을 구분하지 않았다.
+  return prepared ? "링크 준비됨" : "아직 보내지 않았어요";
 }

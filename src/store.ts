@@ -8,6 +8,7 @@ import {
   Referral,
   validateFive,
   deliveryStatus,
+  type InviteAction,
   type Delivery,
 } from "./domain";
 import { applyNewRoomPass, billingConfigured, checkoutIap, iapSnapshot, liveIap, requireIapConfig } from "./iap";
@@ -84,7 +85,7 @@ async function rpc<T>(op: string, args: object): Promise<T> {
 export const recent = (p: Pack) =>
   shared ? get<string[][]>("recent." + p.id, []) : mock.recent(p);
 type Credentials = { id: string; host: string; guest: string };
-type Entry = Credentials & { packId: string; done: boolean; created: number; seen?: boolean; sharedOnce?: boolean; checkLivePass?: boolean };
+type Entry = Credentials & { packId: string; done: boolean; created: number; seen?: boolean; sharedOnce?: boolean; inviteAction?: InviteAction; checkLivePass?: boolean };
 function credentials(): Credentials {
   return {
     id: Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) =>
@@ -174,7 +175,7 @@ export function myRooms() {
               id: e.id,
               pack: packs.find((p) => p.id === e.packId)!,
               done: e.done,
-              delivery: deliveryStatus(e.done, !!e.seen, !!e.sharedOnce),
+              delivery: deliveryStatus(e.done, !!e.seen, !!e.sharedOnce, e.inviteAction),
               created: e.created,
             },
           ]
@@ -358,13 +359,13 @@ function rememberDelivery(id: string, stamps: Stamps, answered: boolean) {
   const sharedOnce = !!(stamps.shared_at || host?.sharedOnce);
   if (host && (done !== host.done || seen !== !!host.seen || sharedOnce !== !!host.sharedOnce))
     put("host." + id, { ...host, done, seen, sharedOnce });
-  return deliveryStatus(done, seen, sharedOnce);
+  return deliveryStatus(done, seen, sharedOnce, host?.inviteAction);
 }
-export async function recordShare(id: string) {
-  if (!shared) return mock.recordShare(id);
+export async function recordShare(id: string, action: InviteAction) {
+  if (!shared) return mock.recordShare(id, action);
   const host = get<Entry | null>("host." + id, null);
   if (!host) throw new Error(messages.INVALID_LINK);
-  put("host." + id, { ...host, sharedOnce: true });
+  put("host." + id, { ...host, sharedOnce: true, inviteAction: host.inviteAction === "share" ? "share" : action });
   await rpc("shared", { id, token: host.host });
 }
 export async function reserveShareReward(id: string, userKey: string) {

@@ -177,3 +177,20 @@ it("004가 없는 서버(함수 없음)에서는 광고를 숨기고 다시 묻�
   expect((await store.viewRoom(seat, TOKEN)).ad).toBe("none");
   expect(adCalls("ad_state")).toHaveLength(1);
 });
+
+it("복사와 이전 버전의 shared_at을 실제 열람 기록과 구별한다", async () => {
+  const stamps: Record<string, string> = { shared_at: "2026-12-01" };
+  reply = () => ({ ok: true, body: true });
+  const created = await store.createRoom(pack2, ids, Array(5).fill("yes"), "delivery-test");
+  reply = (_, op) => ({ ok: true, body: op === "state" ? snapshot({ matched: null, ...stamps }) : true });
+  const status = async () => (await store.viewRoom(created, null)).delivery;
+  expect(await status()).toBe("링크 준비됨");
+  await store.recordShare(created, "copy");
+  expect(await status()).toBe("링크 복사함");
+  await store.recordShare(created, "share");
+  expect(await status()).toBe("공유 요청함");
+  stamps.guest_seen_at = "2026-12-02";
+  expect(await status()).toBe("상대가 열었어요");
+  stamps.guest_answered_at = "2026-12-03";
+  expect(await status()).toBe("답했어요");
+});

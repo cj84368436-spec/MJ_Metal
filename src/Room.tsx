@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Clock3,
   Link as LinkIcon,
+  Share2,
 } from "lucide-react";
 import { Answer, Pack, Product, Referral, packAfter, selectFive } from "./domain";
 import {
@@ -39,7 +40,6 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const shareLock = useRef(false);
-  const [sharedHere, setSharedHere] = useState(false);
   const [fallback, setFallback] = useState(false);
   const shareDetails = useRef<HTMLDetailsElement>(null);
   const linkInput = useRef<HTMLInputElement>(null);
@@ -163,13 +163,10 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
   const nextPack = nextUp && available.includes(nextUp) ? nextUp : undefined;
   const href = link;
   const nickname = (nick ?? data.nick).trim();
-  const sharedOnce = sharedHere || data.delivery !== "아직 안 보냄";
   function afterShare(copy: boolean) {
-    setSharedHere(true);
-    toast(copy ? "초대 링크를 복사했어요" : "카드를 공유했어요");
+    toast(copy ? "초대 링크를 복사했어요" : "초대 링크 공유를 요청했어요");
     // Billing and promotion availability never delay sharing.
-    void recordShare(id).then(() => {
-      refresh();
+    void recordShare(id, copy ? "copy" : "share").finally(refresh).then(() => {
       if (shared) return rewardCompletedShare(key => reserveShareReward(id, key));
     }).then(message => { if (message) toast(message); }).catch(() => {
       toast("링크는 준비됐어요. 전송 상태는 연결 후 확인해주세요.");
@@ -186,7 +183,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
     try {
       await saveShareNickname();
       if (copy) await navigator.clipboard.writeText(href);
-      else if (!(await shareText((nickname ? nickname + "님이" : "누군가") + " 질문 카드 다섯 장을 보냈어요.\n둘 다 좋으면 열려요 · 1분이면 끝나요\n" + href))) {
+      else if (!(await shareText("비밀 카드 다섯 장이 도착했어요. 둘 다 고른 카드만 열려요.\n" + href))) {
         revealLink();
         return;
       }
@@ -251,7 +248,7 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
           ad={data.ad}
           toast={toast}
           onNotifyHost={guest ? notifyHost : undefined}
-          onUnlock={() => setPurchase("pack")}
+          onUnlock={() => setPurchase("room")}
           onPass={() => setPurchase("pack")}
           onNext={
             nextPack
@@ -282,8 +279,9 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
             setReplayBusy(true);
             setError("");
             try {
-              const ids = await redeal(id, guest, pack);
-              replay(pack, ids, guest ? { room: id, guest } : undefined);
+              const target = !guest && data.result?.matched === 0 ? available[0] : pack;
+              const ids = target === pack ? await redeal(id, guest, pack) : selectFive(target, recent(target));
+              replay(target, ids, guest ? { room: id, guest } : undefined);
             } catch (e) {
               setError((e as Error).message);
               setReplayBusy(false);
@@ -363,11 +361,10 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
               <h2>
                 {data.nick ? data.nick + "님이" : "누군가"} 카드 5장을 보냈어요
               </h2>
-              <p>다섯 장에 답하면 둘 다 좋다고 한 카드만 열려요.</p>
-              <blockquote>{data.questions[2]?.question}</blockquote>
+              <p>둘 다 고른 카드만 열려요. 각자 고른 답은 따로 공개되지 않아요.</p>
             </div>
             <button className="cta" onClick={() => go(next("answer"))}>
-              나도 답할래
+              첫 카드 답하기
               <ArrowRight size={18} />
             </button>
           </section>
@@ -394,8 +391,8 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
               disabled={!href || sending}
               onClick={() => void sendInvitation(false)}
             >
-              <img src={asset("sketch/talk.png")} alt="" />
-              카톡으로 보내기
+              <Share2 className="room-link-icon" aria-hidden="true" />
+              초대 링크 공유
               <ChevronRight className="row-chevron" aria-hidden="true" />
             </button>
             <button
@@ -409,12 +406,11 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
             </button>
           </div>
           <div className="room-wait" role="status">
-            {sharedOnce && <span className="delivery-badge">{data.delivery === "열람함" ? "열람함" : "보냄"}</span>}
-            <h3><Clock3 aria-hidden="true" />{sharedOnce ? "상대 답변을 기다리는 중이에요" : "아직 보내지 않았어요"}</h3>
+            <h3><Clock3 aria-hidden="true" />{data.delivery}</h3>
           </div>
           <p className="link-expiry">이 링크는 7일간 유효해요 · 다른 사람에게 보내지 마세요</p>
           <details className="room-share-details sent-preview">
-            <summary>내가 보낸 5장</summary>
+            <summary>담은 카드 5장</summary>
             <ol>{data.questions.map(q => <li key={q.id}>{q.question}</li>)}</ol>
           </details>
           <details className="room-share-details" ref={shareDetails}>
@@ -430,7 +426,8 @@ export function Room({ id, guest, step, go, replay, toast }: Props) {
                   event.clipboardData.setData("text/plain", href);
                   event.preventDefault();
                   // ClipboardEvent data must be written during the trusted event.
-                  void saveShareNickname().then(() => afterShare(true)).catch(() => {
+                  afterShare(true);
+                  void saveShareNickname().catch(() => {
                     setError("링크를 복사했지만 이름을 저장하지 못했어요. 이름을 확인하고 다시 복사해주세요.");
                   });
                 }}

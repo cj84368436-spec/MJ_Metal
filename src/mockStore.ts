@@ -9,6 +9,7 @@ import {
   Product,
   AdState,
   deliveryStatus,
+  type InviteAction,
 } from "./domain";
 
 const prefix = "secret-five.v1.";
@@ -70,7 +71,7 @@ type Room = {
   created: number;
   hostAnswers: Answer[];
   guestAnswers?: Answer[];
-  sharedOnce?: boolean;
+  sharedOnce?: boolean; inviteAction?: InviteAction;
   guestSeenAt?: number;
   guestAnsweredAt?: number;
   /** 결과 잠금 해제(이 방에서 한 번 결제). 무료 팩은 만들 때부터 true. */
@@ -154,7 +155,7 @@ export function viewRoom(id: string, guest: string | null) {
   return {
     pack,
     nick: room.nick,
-    delivery: deliveryStatus(!!room.guestAnswers, !!room.guestSeenAt, !!room.sharedOnce),
+    delivery: deliveryStatus(!!room.guestAnswers, !!room.guestSeenAt, !!room.sharedOnce, room.inviteAction),
     created: room.created,
     guestToken: room.guest,
     unlocked,
@@ -232,10 +233,10 @@ export async function claimAd(id: string, guest: string | null) {
     write("room." + id, { ...room, adBonus: true });
   });
 }
-export async function recordShare(id: string) {
+export async function recordShare(id: string, action: InviteAction) {
   await editRoom(() => {
     const room = access(id, null);
-    if (!room.sharedOnce) write("room." + id, { ...room, sharedOnce: true });
+    write("room." + id, { ...room, sharedOnce: true, inviteAction: room.inviteAction === "share" ? "share" : action });
   });
 }
 export async function setNickname(id: string, text: string) {
@@ -263,7 +264,7 @@ export function myRooms() {
             id,
             pack: packs.find((p) => p.id === room.packId)!,
             done: !!room.guestAnswers,
-            delivery: deliveryStatus(!!room.guestAnswers, !!room.guestSeenAt, !!room.sharedOnce),
+            delivery: deliveryStatus(!!room.guestAnswers, !!room.guestSeenAt, !!room.sharedOnce, room.inviteAction),
             created: room.created,
           },
         ];

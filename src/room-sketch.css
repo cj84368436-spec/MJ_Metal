@@ -365,7 +365,7 @@
   }
 }
 
-.sender-nick, .link-expiry, .sent-preview, .pass-offer, .notify-host,
+.sender-nick, .link-expiry, .sent-preview, .notify-host,
 .room-share-details summary, .delivery-badge, .mission-badge {
   font-family: var(--hand);
 }
@@ -373,13 +373,10 @@
 .sender-nick span { font-size: .9em; }
 .sender-nick input { display: block; width: 100%; margin-top: .35rem; padding: .75rem; font: inherit; border: 2px solid var(--ink); border-radius: 12px 15px 13px 10px; background: #fff8ee; }
 .delivery-badge, .mission-badge { display: inline-block; padding: .3rem .75rem; border-radius: 14px; background: #ffe9d4; color: var(--wine); }
-.room-wait .delivery-badge { margin-bottom: .45rem; }
 .link-expiry { font-size: 1rem; line-height: 1.4; }
-.sent-preview, .pass-offer { padding: 4% 5%; }
+.sent-preview { padding: 4% 5%; }
 .room-share-details summary { font-size: 1.05rem; color: var(--ink); }
 .sent-preview ol { padding-left: 1.6rem; line-height: 1.6; }
 .notify-host { justify-content: center; width: 100%; margin-top: .75rem; }
 .room-result-count .secret-back { flex: 0 1 17%; aspect-ratio: 3 / 4; display: grid; place-items: center; border: 2px solid var(--wine); outline: 1px dashed #e0ad98; outline-offset: -6px; border-radius: 9px 12px 8px 10px; background: #87354b; color: #fff0da; font: 1.6rem var(--hand); }
-.pass-offer { margin: 1rem 0; }
-.pass-offer h2, .pass-offer p { margin: .5rem 0; }
 .pay-together { display: block; margin: .6rem 0; font: 1.18rem var(--hand); color: var(--wine); }

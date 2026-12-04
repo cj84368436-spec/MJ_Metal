@@ -64,6 +64,7 @@ it("팩4 결제는 standard SKU와 1,100원으로 기록하고 방을 두 좌석
   const state = await game("state", { id: "iaproom1", token });
   expect(state.unlocked).toBe(true);
   expect(state.opened).toHaveLength(5);
+  expect((await game("state", { id: "iaproom1", token: guest })).opened).toEqual(state.opened);
   expect(await rows(
     "select pack, room_krw, pack_krw from secret_five_private.daily_metrics where pack='pack4'",
   )).toEqual([{ pack: "pack4", room_krw: 1100, pack_krw: 0 }]);

@@ -122,7 +122,7 @@ export function Setup({
 export function Purchase({
   pack,
   remaining,
-  initial = "pack",
+  initial = "room",
   cancel,
   confirm,
 }: {
@@ -137,7 +137,7 @@ export function Purchase({
   // 버튼에서 고른 상품을 그대로 따르되, 패스 보유자는 패스 적용으로 고정한다.
   const { ownsPass, roomLabel, passLabel, canBuyPass, canBuyRoom } = useIapOffer(pack);
   const controller = useRef<AbortController>();
-  const preferred = remaining === 0 ? "pack" : !canBuyPass && canBuyRoom ? "room" : selection;
+  const preferred = remaining === 0 ? "pack" : selection;
   const product = checkoutProduct(preferred, ownsPass);
   const passOnly = product === "pack";
   const ref = useRef<HTMLDialogElement>(null),
@@ -217,13 +217,13 @@ export function Purchase({
           ? passName + "로 열기"
           : "통한 카드 " + remaining + "장 더 열기"}
       </h1>
-      <p className="pay-together">한 명만 결제하면 둘 다 열려요</p>
+      <p className="pay-together">한 명만 결제하면 이 방은 둘 다 열려요</p>
       {ownsPass ? (
         <p className="sheet-price">이미 보유한 패스 · 추가 결제 없음</p>
       ) : (
         <fieldset className="offers" disabled={state !== "ready"}>
           <legend>이용 범위 선택</legend>
-          {(["pack", "room"] as const).filter(value => value !== "room" || remaining > 0).map((value) => (
+          {(["room", "pack"] as const).filter(value => value !== "room" || remaining > 0).map((value) => (
             <label
               key={value}
               className={product === value ? "offer active" : "offer"}

@@ -171,6 +171,6 @@ describe("결제창 상품 선택", () => {
   });
 });
 it("결과 제목은 상대의 마음을 추측하지 않는다", () => {
-  expect(resultTitle(0)).toBe("다섯 장 모두 비밀로 남았어요");
+  expect(resultTitle(0)).toBe("이번 다섯 장에서 함께 열린 카드가 없어요");
   for (let n = 1; n <= 5; n++) expect(resultTitle(n)).toBe(`5장 중 ${n}장이 통했어요!`);
 });
