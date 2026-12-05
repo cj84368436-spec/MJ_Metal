@@ -151,7 +151,7 @@ export function viewRoom(id: string, guest: string | null) {
       ? "none"
       : adBonus
         ? "used"
-        : result.locked > 1 ? "available" : "none";
+        : result.locked > 0 ? "available" : "none";
   return {
     pack,
     nick: room.nick,
@@ -229,7 +229,7 @@ export async function claimAd(id: string, guest: string | null) {
     if (room.adBonus) return;
     const result = viewRoom(id, guest).result;
     if (!result) throw new Error("결과가 열리면 광고로 카드를 더 열 수 있어요.");
-    if (result.locked <= 1) throw new Error("더 열 수 있는 카드가 없어요.");
+    if (result.locked < 1) throw new Error("더 열 수 있는 카드가 없어요.");
     write("room." + id, { ...room, adBonus: true });
   });
 }

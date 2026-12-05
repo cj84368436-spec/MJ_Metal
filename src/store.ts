@@ -277,7 +277,7 @@ export async function viewRoom(
         mock.markAdBonusSeen(id);
       }
     }
-    ad = info ? (info.bonus ? "used" : result.locked > 1 ? "available" : "none") : "none";
+    ad = info ? (info.bonus ? "used" : result.locked > 0 ? "available" : "none") : "none";
   }
   const delivery = rememberDelivery(id, s, result !== null);
   return {

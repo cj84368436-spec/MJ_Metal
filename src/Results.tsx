@@ -177,7 +177,7 @@ export function Results({
     }
   }
   const { status: phase, show } = useRewardedAd({
-    enabled: !demo && result.locked > 1 && !full && !ownsPass && ad === "available" && !!onAdReward,
+    enabled: !demo && result.locked > 0 && !full && !ownsPass && ad === "available" && !!onAdReward,
     placementKey: pack.id,
     onReward: claimReward,
     onFailure: outcome => setAdError(outcome === "closed"

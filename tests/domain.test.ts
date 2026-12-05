@@ -130,7 +130,7 @@ describe("결과 공개와 잠금 해제", () => {
     expect(full.locked).toBe(0);
     expect(full.adBonusId).toBeUndefined();
   });
-  it("통한 카드가 두 장 이하면 광고로 더 열 카드가 없다", () => {
+  it("두 장이 통하면 광고로 두 번째 카드를 열고, 한 장뿐이면 열 카드가 없다", () => {
     const two = matchCards(
       five,
       yes,
@@ -138,9 +138,19 @@ describe("결과 공개와 잠금 해제", () => {
       false,
       true,
     );
-    expect(two.opened).toHaveLength(1);
-    expect(two.locked).toBe(1);
-    expect(two.adBonusId).toBeUndefined();
+    expect(two.opened.map((q) => q.id)).toEqual([five[0].id, five[2].id]);
+    expect(two.locked).toBe(0);
+    expect(two.adBonusId).toBe(five[2].id);
+    const one = matchCards(
+      five,
+      yes,
+      ["yes", "no", "no", "no", "no"],
+      false,
+      true,
+    );
+    expect(one.opened).toHaveLength(1);
+    expect(one.locked).toBe(0);
+    expect(one.adBonusId).toBeUndefined();
   });
 });
 describe("가격 구조", () => {

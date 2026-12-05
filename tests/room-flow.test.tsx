@@ -2,6 +2,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+// .env.local(VITE_DATA_MODE=shared)이 있는 작업 트리에서도 모의 저장소를 쓰도록
+// 모듈이 읽히기 전에 환경 변수를 고정한다.
+vi.hoisted(() => { vi.stubEnv("VITE_DATA_MODE", "mock"); });
 import { Room } from "../src/Room";
 import { packs } from "../src/domain";
 import { createRoom, myRooms, setNickname, submitGuest, viewRoom } from "../src/mockStore";

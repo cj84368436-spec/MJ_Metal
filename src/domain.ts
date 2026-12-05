@@ -123,7 +123,7 @@ export function matchCards(
   const matched = questions.filter(
     (_, i) => host[i] === "yes" && guest[i] === "yes",
   );
-  const free = previewCards + (adBonus && matched.length - previewCards > 1 ? adBonusCards : 0);
+  const free = previewCards + (adBonus && matched.length - previewCards > 0 ? adBonusCards : 0);
   const opened = matched.slice(0, unlocked ? matched.length : free);
   const bonus = unlocked || !adBonus ? undefined : opened[previewCards];
   return {

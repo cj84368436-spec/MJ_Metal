@@ -111,14 +111,25 @@ it("보상형 광고는 방마다 한 번, 통한 카드 한 장을 더 열고 �
   expect(viewRoom(id, guest).result?.opened).toHaveLength(4);
   expect(viewRoom(id, null).ad).toBe("none");
 });
-it("통한 카드가 두 장 이하면 광고 버튼을 보여주지 않는다", async () => {
+it("두 장이 통한 방은 광고로 두 번째 카드를 열고, 한 장뿐이면 광고 버튼이 없다", async () => {
   const pack = packs[1],
     ids = pack.questions.slice(0, 5).map((q) => q.id);
   const two = createRoom(pack, ids, Array(5).fill("yes")),
     guest = viewRoom(two, null).guestToken;
   await submitGuest(two, guest, ["yes", "no", "yes", "maybe", "maybe"]);
-  expect(viewRoom(two, null).ad).toBe("none");
-  await expect(claimAd(two, guest)).rejects.toThrow(/더 열 수 있는 카드/);
+  expect(viewRoom(two, null).ad).toBe("available");
+  expect(viewRoom(two, null).result?.locked).toBe(1);
+  await claimAd(two, guest);
+  const after = viewRoom(two, null);
+  expect(after.result?.opened).toHaveLength(2);
+  expect(after.result?.locked).toBe(0);
+  expect(after.result?.adBonusId).toBe(after.result?.opened[1].id);
+
+  const one = createRoom(pack, ids, Array(5).fill("yes")),
+    alone = viewRoom(one, null).guestToken;
+  await submitGuest(one, alone, ["yes", "no", "no", "maybe", "maybe"]);
+  expect(viewRoom(one, null).ad).toBe("none");
+  await expect(claimAd(one, alone)).rejects.toThrow(/더 열 수 있는 카드/);
 });
 
 it("전 팩 패스는 한 번 사면 이 기기의 모든 팩 방을 연다", async () => {

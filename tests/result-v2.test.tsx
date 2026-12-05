@@ -39,7 +39,7 @@ it.each([0, 1, 2, 3, 4, 5])("shows only the disclosed cards and eligible offers 
   expect(view.querySelectorAll(".room-open-card")).toHaveLength(Math.min(hits,1));
   expect(view.querySelector(".room-percent")?.textContent).toBe(hits <= 2 ? undefined : hits*20+"%");
   expect(view.querySelectorAll(".secret-back")).toHaveLength(hits > 0 && hits <= 2 ? 5-hits : 0);
-  expect(view.querySelector(".room-reward") !== null).toBe(hits > 2);
+  expect(view.querySelector(".room-reward") !== null).toBe(hits > 1);
   expect(!!view.querySelector(".room-next")).toBe(hits > 0);
   const resultCta = view.querySelector(".room-paywall button.cta");
   expect(resultCta?.textContent).toBe(hits > 1 ? `이 방의 카드 ${hits-1}장 열기 · ${offer.roomLabel}` : undefined);
